@@ -1,0 +1,106 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { LocateFixed, Maximize, Minus, Plus } from 'lucide-react';
+import { project } from '../lib/stores';
+import { plural } from '../lib/format';
+import type { StoreRow } from '../lib/metrics';
+import { getFix } from '../lib/platform';
+import { notify } from './nav';
+
+interface View { x: number; y: number; k: number } // centre in metres, pixels per metre
+const MINK = 0.00001, MAXK = 8;
+
+/** Your pins at true distances with no street tiles, so it works with no signal. */
+export function PinMap({ rows, onOpen }: { rows: StoreRow[]; onOpen: (r: StoreRow) => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  const [view, setView] = useState<View | null>(null);
+  const [me, setMe] = useState<{ lat: number; lng: number } | null>(null);
+  const [finding, setFinding] = useState(false);
+  const ptr = useRef(new Map<number, { x: number; y: number }>());
+  const moved = useRef(0);
+  const byId = useMemo(() => new Map(rows.map((r) => [r.store.id, r])), [rows]);
+  const pins = useMemo(() => {
+    const raw = project(rows.map((r) => r.store));
+    // Stalls saved at the same spot are fanned out so each one can be tapped.
+    const groups = new Map<string, typeof raw>();
+    for (const p of raw) { const g = `${Math.round(p.x / 2)},${Math.round(p.y / 2)}`; groups.set(g, [...(groups.get(g) ?? []), p]); }
+    return [...groups.values()].flatMap((g) => g.map((p, i) => (g.length === 1 ? p : { ...p, x: p.x + 8 * Math.cos((i / g.length) * 2 * Math.PI), y: p.y + 8 * Math.sin((i / g.length) * 2 * Math.PI) })));
+  }, [rows]);
+  const mePos = useMemo(() => {
+    const s = rows.find((r) => r.store.lat !== null)?.store, at = s && pins.find((p) => p.store.id === s.id);
+    if (!me || !s || !at) return null;
+    return { x: at.x + (me.lng - s.lng!) * 111320 * Math.cos((s.lat! * Math.PI) / 180), y: at.y - (me.lat - s.lat!) * 111320 };
+  }, [me, rows, pins]);
+
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setSize({ w: e!.contentRect.width, h: e!.contentRect.height }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const fit = useMemo<View>(() => {
+    const pts = mePos ? [...pins, mePos] : pins;
+    if (!pts.length || !size.w) return { x: 0, y: 0, k: 1 };
+    const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    const k = Math.min((size.w - 130) / Math.max(60, x1 - x0), (size.h - 130) / Math.max(60, y1 - y0));
+    return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, k: Math.min(MAXK, Math.max(MINK, k)) };
+  }, [pins, size, mePos]);
+  const v = view ?? fit;
+  const sx = (x: number) => (x - v.x) * v.k + size.w / 2, sy = (y: number) => (y - v.y) * v.k + size.h / 2;
+  const zoom = (f: number) => setView({ ...v, k: Math.min(MAXK, Math.max(MINK, v.k * f)) });
+
+  const move = (e: React.PointerEvent) => {
+    const old = ptr.current.get(e.pointerId);
+    if (!old) return;
+    const rest = [...ptr.current.entries()].filter(([id]) => id !== e.pointerId).map(([, p]) => p)[0];
+    const now = { x: e.clientX, y: e.clientY };
+    moved.current += Math.abs(now.x - old.x) + Math.abs(now.y - old.y);
+    ptr.current.set(e.pointerId, now);
+    if (moved.current < 6) return;
+    if (rest) {
+      const d0 = Math.hypot(old.x - rest.x, old.y - rest.y), d1 = Math.hypot(now.x - rest.x, now.y - rest.y);
+      if (d0 > 10 && d1 > 10) zoom(d1 / d0);
+    } else setView({ ...v, x: v.x - (now.x - old.x) / v.k, y: v.y - (now.y - old.y) / v.k });
+  };
+  const up = (e: React.PointerEvent) => { ptr.current.delete(e.pointerId); };
+  const nice = (m: number) => { const p = 10 ** Math.floor(Math.log10(m)); return (m / p >= 5 ? 5 : m / p >= 2 ? 2 : 1) * p; };
+  const bar = nice(90 / v.k);
+  const locate = async () => {
+    setFinding(true);
+    const f = await getFix();
+    setFinding(false);
+    if (!f) return notify('Could not get your location. Check that location is on.');
+    setMe(f); setView(null);
+  };
+  // Best shops claim label space first; a name that would collide is left out until you zoom in.
+  const taken: [number, number, number, number][] = [];
+  const order = new Map(rows.map((r, i) => [r.store.id, i]));
+  const drawn = [...pins].sort((a, b) => order.get(a.store.id)! - order.get(b.store.id)!).map((p) => {
+    const name = p.store.name.length > 18 ? p.store.name.slice(0, 17) + '…' : p.store.name;
+    const x = sx(p.x), y = sy(p.y), w = name.length * 7.4 + 8, b: [number, number, number, number] = [x - w / 2, y + 14, x + w / 2, y + 34];
+    const show = !taken.some((t) => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1]);
+    if (show) taken.push(b);
+    return { r: byId.get(p.store.id)!, x, y, name, show };
+  });
+  return (
+    <div className="map" ref={box} onPointerDown={(e) => { moved.current = 0; ptr.current.set(e.pointerId, { x: e.clientX, y: e.clientY }); }}
+      onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={up}>
+      {size.w > 0 && <svg width={size.w} height={size.h} role="group" aria-label="Map of your pinned shops">
+        {[1, 2, 3, 4].map((i) => <circle key={i} className="ring" cx={size.w / 2} cy={size.h / 2} r={bar * v.k * i} />)}
+        {mePos && <g className="me"><circle cx={sx(mePos.x)} cy={sy(mePos.y)} r={16} /><circle cx={sx(mePos.x)} cy={sy(mePos.y)} r={6} /></g>}
+        {[...drawn].reverse().map(({ r, x, y, name, show }) => (
+          <g key={r.store.id} className={`pin h${r.heat}`} role="button" tabIndex={0} transform={`translate(${x} ${y})`}
+            aria-label={`${r.store.name}, ${plural(r.rareOutfits, 'rare outfit')}`}
+            onClick={() => { if (moved.current < 6) onOpen(r); }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(r); } }}>
+            <circle r={24} fill="transparent" />{r.heat > 0 && <circle className="halo" r={13 + r.heat * 5} />}<circle className="dot" r={12} />
+            <text className="n" dy="4.5">{r.rareOutfits || ''}</text>{show && <text className="nm" dy="29">{name}</text>}
+          </g>))}
+      </svg>}
+      <div className="map-ctl"><button aria-label="Zoom in" onClick={() => zoom(1.6)}><Plus size={20} /></button><button aria-label="Zoom out" onClick={() => zoom(1 / 1.6)}><Minus size={20} /></button>
+        <button aria-label="Show all pins" onClick={() => setView(null)}><Maximize size={18} /></button><button aria-label="Show where I am" disabled={finding} onClick={() => void locate()}><LocateFixed size={18} /></button></div>
+      <div className="scale num"><i style={{ width: bar * v.k }} />{bar >= 1000 ? `${bar / 1000} km` : `${bar} m`}<span>North is up</span></div>
+    </div>
+  );
+}
