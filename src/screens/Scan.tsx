@@ -7,7 +7,8 @@ import { readFacts, type Match, type TagFacts } from '../lib/match';
 import { resale } from '../lib/format';
 import { LocalPill, TierTag } from '../ui/bits';
 import { chooseShopNow } from '../ui/shops';
-import { askAI } from '../ui/ai';
+import { askAI, openKey, Waiting } from '../ui/ai';
+import { aiKey } from '../lib/ai';
 import { addBrand, buyDraft, draftFor, editionOf, openReference, openSearch, priceError, type Draft } from '../ui/items';
 import { goTab, notify } from '../ui/nav';
 
@@ -34,6 +35,8 @@ export function Scan({ paused }: { paused: boolean }) {
   const [zoom, setZoom] = useState(1);
   const [busy, setBusy] = useState(false);
   const [snap, setSnap] = useState('');
+  const [asking, setAsking] = useState(false);
+  const quit = useRef<AbortController | null>(null), resume = useRef(false);
   const [saving, setSaving] = useState(false);
   const [found, setFound] = useState<{ d: Draft; facts: TagFacts; others: Match[]; raw: string; unsure: boolean } | null>(null);
   const hw = !!caps.zoom && caps.zoom.max > caps.zoom.min;
@@ -70,7 +73,7 @@ export function Scan({ paused }: { paused: boolean }) {
 
   useEffect(() => {
     alive.current = true;
-    const wake = () => navigator.permissions?.query({ name: 'camera' as PermissionName }).then((p) => { if (alive.current && p.state === 'granted' && !document.hidden && !stream.current) void start(); }).catch(() => {});
+    const wake = () => navigator.permissions?.query({ name: 'camera' as PermissionName }).then((p) => { if (alive.current && p.state === 'granted' && !document.hidden && !stream.current && !quit.current) void start(); }).catch(() => {});
     void wake();
     // Release the camera in the background: it drains the battery and blocks other apps.
     const vis = () => { if (document.hidden) { stop(); setCam('idle'); } else void wake(); };
@@ -105,14 +108,21 @@ export function Scan({ paused }: { paused: boolean }) {
       if (alive.current) notify((e as Error).message === 'unreadable' ? 'That photo could not be opened. Try another one.' : 'Scanning files are not on this phone yet. Connect once, then try again.', { label: 'Search', run: () => openSearch() });
     } finally { if (alive.current) setBusy(false); }
   };
-  /** Online search with the user's own key. Used only when the user taps it. */
-  const ask = async (get: () => Promise<HTMLCanvasElement> | HTMLCanvasElement) => {
-    if (busy) return;
-    setBusy(true);
-    try { await askAI(await get(), index, { open: (b, f) => openReference({ ...draftFor(b, undefined, { size: f.size || null, madeIn: null, fabric: null }), cat: f.cat }), add: addBrand }); }
-    catch { notify('That photo could not be opened. Try another one.'); }
-    finally { if (alive.current) setBusy(false); }
+  /** Online search with the user's own key. One photo is taken and frozen, so the phone need not be held up while waiting. */
+  const ask = async (get: () => Promise<HTMLCanvasElement> | HTMLCanvasElement, again = false) => {
+    if (busy || quit.current) return;
+    let shot: HTMLCanvasElement;
+    try { shot = await get(); } catch { return notify('That photo could not be opened. Try another one.'); }
+    if (!aiKey.get()) return openKey(() => void ask(() => shot, !!stream.current));
+    const c = new AbortController();
+    quit.current = c; resume.current = again || !!stream.current;
+    setSnap(preview(shot)); setAsking(true); stop(); setCam('idle');
+    await askAI(shot, index, { open: (b, f) => openReference({ ...draftFor(b, undefined, { size: f.size || null, madeIn: null, fabric: null }), cat: f.cat }), add: addBrand }, c.signal, () => alive.current);
+    quit.current = null;
+    if (alive.current) { setAsking(false); setSnap(''); }
   };
+  // The camera comes back once the answer is closed.
+  useEffect(() => { if (!paused && !asking && resume.current) { resume.current = false; void start(); } }, [paused, asking, start]);
   const askNow = () => { const v = video.current; if (live && v?.videoWidth) void ask(() => toCanvas(v, 0, 0, v.videoWidth, v.videoHeight)); else aiFile.current?.click(); };
   const shoot = () => read(() => {
     const v = video.current!, b = box.current!.getBoundingClientRect(), a = aim.current!.getBoundingClientRect();
@@ -138,10 +148,11 @@ export function Scan({ paused }: { paused: boolean }) {
         <button className="sq rail-hide" aria-label="Settings" onClick={() => goTab('settings')}><SlidersHorizontal size={19} /></button>
       </div>
       <div className={`finder ${found && !live && !snap ? 'idle' : ''}`} ref={box}>
-        {snap && !live && (found || busy) && <img className="snap" src={snap} alt="" />}
+        {snap && !live && (found || busy || asking) && <img className={`snap ${asking ? 'whole' : ''}`} src={snap} alt={asking ? 'The photo being searched' : ''} />}
+        {asking && <Waiting />}
         <video ref={video} playsInline muted aria-hidden="true" style={{ transform: hw ? undefined : `scale(${zoom})`, opacity: live ? 1 : 0 }} />
-        <div className={`aim ${live ? '' : 'off'} ${busy ? 'busy' : ''}`} ref={aim}><i /><i /><i /><i /></div>
-        {!live && !found && !(busy && snap) && <div className="cam-msg"><h2>{MSG[cam][0]}</h2><p>{MSG[cam][1]}</p>{cam !== 'starting' && cam !== 'none' && <button className="btn tint" onClick={() => void start()}><Camera size={18} />{cam === 'denied' ? 'Try again' : 'Open camera'}</button>}</div>}
+        <div className={`aim ${live ? '' : 'off'} ${asking ? 'gone' : ''} ${busy ? 'busy' : ''}`} ref={aim}><i /><i /><i /><i /></div>
+        {!live && !found && !asking && !(busy && snap) && <div className="cam-msg"><h2>{MSG[cam][0]}</h2><p>{MSG[cam][1]}</p>{cam !== 'starting' && cam !== 'none' && <button className="btn tint" onClick={() => void start()}><Camera size={18} />{cam === 'denied' ? 'Try again' : 'Open camera'}</button>}</div>}
         {live && !found && <p className="aim-tip" aria-live="polite">{busy ? 'Reading the tag' : 'Fit the brand name inside the box'}</p>}
       </div>
       {found && e ? <div className="match" role="region" aria-label="Match found">
@@ -157,7 +168,7 @@ export function Scan({ paused }: { paused: boolean }) {
         </div>
         <button className="btn main big" disabled={saving || !!bad} onClick={() => void save()}><Star size={18} fill="currentColor" /><span><span className="caps">Sure Buy</span> (Save to Daily Collection)</span></button>
         <div className="two uneven"><button className="btn soft" onClick={chooseShopNow}>Change Shop / Store Picker</button><button className="btn soft" onClick={pass}>Pass / Next Scan</button></div>
-      </div> : <div className="scan-act">
+      </div> : asking ? <div className="scan-act"><button className="btn soft" onClick={() => quit.current?.abort()}>Cancel</button></div> : <div className="scan-act">
         <p className="shopline"><MapPin size={16} /><button className="grow clip" onClick={chooseShopNow}>{active?.store?.name ?? (active ? 'Shop pending' : 'Set the shop you are in')}</button>{active?.store && <button className="link" onClick={() => void endVisit().then(() => notify('Visit ended'))}>Leave</button>}</p>
         <button className="btn main big" disabled={!live || busy} onClick={() => void shoot()}><ScanBarcode size={22} />{busy ? 'Reading' : 'Scan Tag'}</button>
         <div className="two"><button className="btn soft" disabled={busy} onClick={() => file.current?.click()}><ImageUp size={18} />Use a Photo</button><button className="btn soft" onClick={() => openSearch()}><Search size={18} />Manual Search</button></div>

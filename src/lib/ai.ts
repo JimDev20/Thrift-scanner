@@ -4,7 +4,9 @@ import { CATEGORIES, type Category } from './types';
  * Optional online search with the user's own Gemini key. The app has no key of its own.
  * The key stays on this device, travels only in a header to Google, and is never put in links, backups or logs.
  */
-const HOST = 'https://generativelanguage.googleapis.com/v1beta/models/', MODELS = ['gemini-helium', 'gemini-3.8-flash'], SLOT = 'ai-key';
+const HOST = 'https://generativelanguage.googleapis.com/v1beta/models/', SLOT = 'ai-key';
+/** Free models that read photos, best first. When one is slow, full or down, the next one is asked. */
+export const MODELS = ['gemini-helium', 'gemini-3.5-flash-lite', 'gemini-3.8-flash'], WAIT = 20_000;
 let session = '';
 export const aiKey = {
   get: (): string => { if (session) return session; try { return localStorage.getItem(SLOT) ?? ''; } catch { return ''; } },
@@ -14,13 +16,16 @@ export const aiKey = {
 /** Catches pasted sentences and links before they are sent anywhere. */
 export const looksLikeKey = (s: string) => /^[\w.-]{20,200}$/.test(s);
 
-export type AiProblem = 'key' | 'limit' | 'busy' | 'offline' | 'unclear';
-export class AiError extends Error { constructor(public problem: AiProblem) { super(problem); } }
+export type AiProblem = 'key' | 'limit' | 'busy' | 'slow' | 'offline' | 'dropped' | 'unclear' | 'stopped';
+export class AiError extends Error { constructor(public problem: AiProblem, public code = 0) { super(problem); } }
 export const AI_HELP: Record<AiProblem, string> = {
   key: 'Google did not accept this key. Check it, or paste a new one.',
   limit: 'Your free searches are used up for now. Try again later, or use Scan Tag.',
-  busy: 'The AI service is busy. Try again in a minute.',
+  busy: 'Google’s AI is having trouble right now. Try again in a few minutes.',
+  slow: 'The AI took too long to answer. Check your signal, then try again.',
   offline: 'AI search needs internet. Scan Tag still works offline.',
+  dropped: 'The connection was cut. Keep the app open while it searches, then try again.',
+  stopped: 'Search cancelled.',
   unclear: 'The AI could not tell what this is. Try a closer photo of the tag.',
 };
 
@@ -75,23 +80,31 @@ export function readOutline(text: string): Outline {
 }
 
 /** `jpeg` is base64 without the data: prefix. */
-export const identify = async (jpeg: string, key: string): Promise<AiFind> => readAnswer(await send(ASK, jpeg, key));
+export const identify = async (jpeg: string, key: string, stop?: AbortSignal): Promise<AiFind> => readAnswer(await send(ASK, jpeg, key, stop));
 export const trace = async (jpeg: string, key: string): Promise<Outline> => readOutline(await send(TRACE, jpeg, key));
-async function send(ask: string, jpeg: string, key: string): Promise<string> {
+async function send(ask: string, jpeg: string, key: string, stop?: AbortSignal): Promise<string> {
   if (!key) throw new AiError('key');
-  const body = JSON.stringify({ contents: [{ role: 'user', parts: [{ text: ask }, { inlineData: { mimeType: 'image/jpeg', data: jpeg } }] }], generationConfig: { responseMimeType: 'application/json' } });
-  let last: AiProblem = 'busy';
+  const body = JSON.stringify({ contents: [{ role: 'user', parts: [{ text: ask }, { inlineData: { mimeType: 'image/jpeg', data: jpeg } }] }], generationConfig: { responseMimeType: 'application/json', thinkingConfig: { thinkingLevel: 'low' } } });
+  let last = new AiError('busy');
   for (const model of MODELS) {
-    let r: Response;
-    try { r = await fetch(`${HOST}${model}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body, referrerPolicy: 'no-referrer', credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(45_000) }); }
-    catch (e) { throw new AiError((e as Error).name === 'TimeoutError' ? 'busy' : 'offline'); }
-    if (r.ok) {
-      const j = (await r.json().catch(() => null)) as { candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[] } | null;
-      return (j?.candidates?.[0]?.content?.parts ?? []).filter((p) => !p.thought).map((p) => p.text ?? '').join('');
+    if (stop?.aborted) throw new AiError('stopped');
+    // One controller for both the time limit and Cancel, because older phones lack AbortSignal.any.
+    const c = new AbortController(), end = () => c.abort(); let slow = false, status: number, reply: string;
+    const timer = setTimeout(() => { slow = true; end(); }, WAIT); stop?.addEventListener('abort', end);
+    try {
+      const r = await fetch(`${HOST}${model}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body, referrerPolicy: 'no-referrer', credentials: 'omit', cache: 'no-store', signal: c.signal });
+      status = r.status; reply = await r.text(); // the time limit covers the whole answer
+    } catch {
+      if (stop?.aborted) throw new AiError('stopped');
+      if (!slow) throw new AiError(navigator.onLine ? 'dropped' : 'offline');
+      last = new AiError('slow'); continue;
+    } finally { clearTimeout(timer); stop?.removeEventListener('abort', end); }
+    if (status === 200) {
+      const parse = (): { candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[] } | null => { try { return JSON.parse(reply); } catch { return null; } };
+      return (parse()?.candidates?.[0]?.content?.parts ?? []).filter((p) => !p.thought).map((p) => p.text ?? '').join('');
     }
-    const why = await r.text().catch(() => '');
-    if (r.status === 401 || r.status === 403 || /API_KEY|API key/i.test(why)) throw new AiError('key');
-    last = r.status === 429 ? 'limit' : r.status === 400 ? 'unclear' : 'busy'; // another model may still have room
+    if (status === 401 || status === 403 || /API_KEY|API key/i.test(reply)) throw new AiError('key', status);
+    last = new AiError(status === 429 ? 'limit' : 'busy', status);
   }
-  throw new AiError(last);
+  throw last;
 }
