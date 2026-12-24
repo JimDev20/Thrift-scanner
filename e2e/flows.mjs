@@ -99,7 +99,7 @@ await btn('Delete all data').click(); await top().getByRole('button', { name: 'D
 await daily(); check('nothing is left', await seen('No finds yet today')); await page.keyboard.press('Escape'); await settle(); await tab(page, 'Settings');
 await page.getByLabel('Backup file').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('nope') }); check('wrong file explained', await seen('not a ThriftScan backup'));
 await page.getByLabel('Backup file').setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: readFileSync(path) }); await btn('Import', { exact: true }).click(); await seen('Backup imported'); await settle(); await daily(); check('import restores it', (await pieces()) === today, [today, await pieces()]); await page.keyboard.press('Escape'); await settle();
-await page.reload(); await page.getByRole('navigation').waitFor(); await daily(); check('data survives a reload', await seen('Friday')); await page.keyboard.press('Escape'); await settle(); await tab(page, 'Fitting Room'); check('photo comes back too', (await page.locator('.avatar image').count()) === 1);
+await page.reload(); await page.getByRole('navigation').waitFor(); await daily(); check('data survives a reload', await seen('Friday')); await page.keyboard.press('Escape'); await settle(); await tab(page, 'Fitting Room'); await page.locator('.avatar').waitFor(); check('photo comes back too, with no flash of an example outfit', (await page.locator('.avatar image').count()) === 1);
 }
 check('no console errors or outside requests', !errors.length, errors);
 await finish(b);

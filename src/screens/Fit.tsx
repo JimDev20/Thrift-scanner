@@ -66,8 +66,8 @@ export function Fit() {
   const [m, setM] = useState<Record<Kind | 'inseam', string>>({ top: '', outer: '', bottom: '', shoes: '', inseam: '' });
   const photos = usePhotos();
   const [on, setOn] = useState<string[] | null>(null);
-  if (!settings) return <Page title="Fitting Room & Sizing">{null}</Page>;
-  const mine = photos ?? [], mode: Mode = trying ? 'try' : chosen ?? (mine.length ? 'mine' : 'looks'); // real pieces first, ideas until there are some
+  if (!settings || !photos) return <Page title="Fitting Room & Sizing">{null}</Page>;
+  const mine = photos, mode: Mode = trying ? 'try' : chosen ?? (mine.length ? 'mine' : 'looks'); // real pieces first, ideas until there are some
   const { body, fitPref } = settings, looks = looksFor(body.kind, season), look = looks.find((l) => l.id === lookId) ?? looks[0]!;
   const val = num(m[kind]);
   const range: Record<Kind, [number, number]> = { top: [25, 100], outer: [25, 100], bottom: [20, 90], shoes: [15, 36] };
