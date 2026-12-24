@@ -1,4 +1,4 @@
-Open-source parts inside ThriftScan Offline. The app holds no brand photos and no brand logos. Clothes, labels and the avatar are drawings made for this app.
+Open-source parts inside ThriftScan Offline. The app holds no brand photos and no brand logos. Clothes and labels are drawings made for this app.
 Brand names are used only to say what an item is and belong to their owners. Brand list: Wikidata, CC0. Optional street map: (c) OpenStreetMap contributors, ODbL.
 
 ======================================================================
