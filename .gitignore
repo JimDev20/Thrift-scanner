@@ -1,0 +1,11 @@
+node_modules
+dist
+public/ocr
+e2e/shots
+e2e/tmp
+android/app/build
+android/build
+android/.gradle
+android/local.properties
+android/app/src/main/assets/public
+*.log

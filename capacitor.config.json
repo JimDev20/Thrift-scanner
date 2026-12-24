@@ -1,0 +1,14 @@
+{
+  "appId": "app.ukayscout.scanner",
+  "appName": "Ukay Scout",
+  "webDir": "dist",
+  "backgroundColor": "#17233f",
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK"
+    }
+  }
+}
