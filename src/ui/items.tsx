@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, ChevronRight, CircleDollarSign, Clock, ExternalLink, Pencil, Plus, Search, Shirt, ShieldCheck, Star, Trash2, TriangleAlert } from 'lucide-react';
+import { Check, ChevronRight, CircleDollarSign, Clock, ExternalLink, Pencil, Plus, Search, Shirt, ShieldCheck, Sparkles, Star, Trash2, TriangleAlert } from 'lucide-react';
 import { useBrands, useData } from '../lib/hooks';
 import { db, deleteBuy, moveBuy } from '../lib/db';
 import { uid } from '../lib/id';
@@ -12,6 +12,7 @@ import { asPiece, setTry } from './day';
 import { Card, Chips, Field, Pick, TierTag } from './bits';
 import { TagArt } from './Art';
 import { Garment } from './Garment';
+import { OnlinePhotos } from './ai';
 import { PhotoButton } from './photos';
 import { StorePicker, sureBuy } from './shops';
 
@@ -56,7 +57,7 @@ function risk(b: Brand, tier: Tier): { level: 'High' | 'Medium' | 'Low'; text: s
 /** Real sales move daily, so the app links to them instead of pretending to know. */
 const live = (b: Brand, e: Edition): [string, string][] => {
   const q = encodeURIComponent(`${b.name} ${b.listed ? 'clothing' : e.name.split(/,| or /)[0]}`);
-  return [['Sold items on eBay', `https://www.ebay.com/sch/i.html?_nkw=${q}&LH_Sold=1&LH_Complete=1`], ['Listings on Carousell PH', `https://www.carousell.ph/search/${q}`], ['Photos to compare', `https://www.google.com/search?udm=2&q=${q}%20tag`], ['Free photos on Wikimedia Commons', `https://commons.wikimedia.org/w/index.php?ns6=1&search=${q}`]];
+  return [['Sold items on eBay', `https://www.ebay.com/sch/i.html?_nkw=${q}&LH_Sold=1&LH_Complete=1`], ['Listings on Carousell PH', `https://www.carousell.ph/search/${q}`]];
 };
 const CHECKS: [string, string][] = [
   ['Tag', 'Woven or cleanly printed, sewn on straight, with no loose glue.'],
@@ -90,9 +91,10 @@ function Reference({ start, facts, others = [], raw, unsure, onChange, onSaved }
           <div className="row priced"><span className="thumb"><Garment cat={d.cat} /></span><p className="grow"><b>{CATEGORY_LABEL[d.cat]}</b><br />{e.high > 0 ? <>Possible price: <b className="gold-t num">{resale(e)}</b></> : 'No price yet'}</p></div>
           {e.high > 0 ? <><p><b>Thrift price benchmark:</b> <b className="gold-t num">up to {peso(e.low / 3)}</b> (a good stall price)</p><p><b>Resale range:</b> <b className="gold-t num">{resale(e)}</b> for good used condition</p>
           <p className="muted">{p !== null && p > 0 && !badMoney(d.paid) ? `At ${peso(p)} you ${e.low >= p ? `could clear at least ${peso(e.low - p)}` : e.high > p ? 'only gain near the top of the range' : 'would likely lose money'}.` : 'Our rough estimate for good used condition. The stall price is a third of the low resale.'}</p></> : <p className="muted">We have no price for this brand yet. Check recent sales below, then add your own price when you save it.</p>}
-          <p className="lab">Check today's prices and photos online</p><div className="stack tight">{live(brand, e).map(([t, u]) => <a key={t} className="btn soft" href={u} target="_blank" rel="noopener noreferrer"><ExternalLink size={17} />{t}</a>)}</div>
+          <p className="lab">Check today's prices online</p><div className="stack tight">{live(brand, e).map(([t, u]) => <a key={t} className="btn soft" href={u} target="_blank" rel="noopener noreferrer"><ExternalLink size={17} />{t}</a>)}</div>
           {e.keys && <p className="facts"><b>High-demand keywords:</b>{e.keys.slice(0, 5).map((k) => <span key={k} className="cap">{k}</span>)}</p>}
         </Card>
+        <OnlinePhotos sales={false} key={brand.id + e.id} brand={brand.name} piece={brand.listed ? '' : e.name.split(/,| or /)[0]!} />
         <Card icon={<TriangleAlert size={17} />} title="Authenticity risk index"><p><b>Risk Meter:</b> <b className={`risk-${r.level}`}>{r.level} Risk</b></p><p className="muted">{r.text}</p></Card>
         <Card icon={<Pencil size={17} />} title="Your piece and notes"><p className="lab">Type of piece</p><Chips label="Type of piece" value={d.cat} options={cats} onPick={(cat) => set({ cat })} />
           <div className="two"><Field label="Price paid (₱)" inputMode="decimal" value={d.paid} onText={(paid) => set({ paid })} placeholder="0" error={badMoney(d.paid)} /><Field label="Size" value={d.size} onText={(size) => set({ size })} maxLength={20} placeholder="L, 32, EU 42" /></div>
@@ -152,13 +154,14 @@ export function BrandRow({ brand, onOpen }: { brand: Brand; onOpen: () => void }
     </button></li>
   );
 }
-function SearchSheet({ raw }: { raw?: string }) {
+function SearchSheet({ raw, onAsk }: { raw?: string; onAsk?: () => void }) {
   const { index } = useBrands();
   const [q, setQ] = useState('');
   const found = searchBrands(index, q).slice(0, 25);
   return (
     <div className="stack">
       {raw !== undefined && <p className="note">No brand found on that tag. Move closer, turn on the light, or type the name.</p>}
+      {onAsk && <button className="btn tint" onClick={() => closeSheet(onAsk)}><Sparkles size={17} />Ask AI about this photo (online)</button>}
       <div className="search"><Search size={18} /><input data-autofocus type="search" enterKeyHint="search" aria-label="Brand name" placeholder="Type a brand, like Levi’s" value={q} maxLength={60} onChange={(e) => setQ(e.target.value)} /></div>
       {found.length > 0 && <ul className="list">{found.map((b) => <BrandRow key={b.id} brand={b} onOpen={() => openBrand(b, { editionId: baseEdition(b).id })} />)}</ul>}
       {q.trim() && <button className="btn soft" onClick={() => addBrand(q.trim())}><Plus size={18} />Add “{q.trim()}” as a new brand</button>}
@@ -166,7 +169,7 @@ function SearchSheet({ raw }: { raw?: string }) {
     </div>
   );
 }
-export const openSearch = (raw?: string) => openSheet('Search brands', <SearchSheet {...(raw === undefined ? {} : { raw })} />);
+export const openSearch = (raw?: string, onAsk?: () => void) => openSheet('Search brands', <SearchSheet {...(raw === undefined ? {} : { raw })} {...(onAsk ? { onAsk } : {})} />);
 
 function EditBuy({ buy }: { buy: Buy }) {
   const data = useData();

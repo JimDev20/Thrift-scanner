@@ -269,3 +269,9 @@ html { font-size: 87.5%; }
 @media (min-width: 380px) { .row > .grow > h2.caps { font-size: .98rem; white-space: nowrap; } .slim.tiny { width: 104px; } }
 @media (max-width: 359px) { .bar-act .segs button { padding-inline: 4px; font-size: .7rem; } .bar h1 { font-size: 1rem; overflow-wrap: anywhere; } .bar-in { gap: 6px; } }
 @media (max-width: 345px) { .specs dl > div { grid-column: span 6; } .specs dl { gap: 2px; } }
+/* ai */
+.card ul.freep { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .card ul.freep > li { padding: 0; border: 0; } .freep a { display: block; color: inherit; text-decoration: none; } .freep img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; background: #2a2c32; display: block; } .freep small { display: block; font-size: .76rem; color: var(--dim); margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.linkgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 9px !important; } .linkgrid .btn { font-size: .84rem; padding-inline: 6px; }
+.shotmini { width: 84px; height: 84px; object-fit: cover; border-radius: 8px; flex: none; } .airows { display: grid; gap: 5px; } .airows > div { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 8px; font-size: .92rem; } .airows dt { color: var(--dim); } .airows dd { overflow-wrap: anywhere; }
+.dots, .steps { padding-left: 18px; font-size: .92rem; } .dots { list-style: disc; } .steps { list-style: decimal; } .card ul.dots > li { padding: 2px 0; border: 0; display: list-item; } .steps li { padding: 4px 0; } .note.small { display: grid; gap: 6px; font-size: .86rem; }
+.airow2 { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 10px !important; } .airow2 .btn { flex: 1 1 auto; margin: 0; }
