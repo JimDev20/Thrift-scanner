@@ -211,7 +211,7 @@ export const BRANDS: Brand[] = [
   // Sportswear
   b('Nike', 'USA', 'Sportswear', 'otbfa', 'nike sportswear,nike air,nike inc', 'Match the tag colour with the era. Fakes often mix a vintage tag with a modern care label.',
     [M, 6000, 25000, 'Orange swoosh or pinwheel, 1970s', 'Orange swoosh or pinwheel tag', 'beaverton'],
-    [R, 2500, 9000, 'Blue tag, late 1970s to 80s', 'Dark blue tag, USA', 'made in usa'],
+    [R, 2500, 9000, 'Blue tag, 1980s', 'Dark blue tag, USA', 'made in usa'],
     [R, 1800, 6000, 'Grey tag, 1987 to 94', 'Silver-grey tag', 'grey tag'],
     [R, 2000, 7000, 'ACG early line', 'All Conditions Gear, triangle logo', 'all conditions gear,acg'],
     [U, 800, 2500, 'White tag, 1990s', 'White tag with big swoosh'],

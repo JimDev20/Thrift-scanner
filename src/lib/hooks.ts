@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { BRANDS } from '../data/brands';
+import { ALL_BRANDS } from '../data/directory';
 import { currentVisit, db, DEFAULT_SETTINGS, getSettings } from './db';
 import { buildIndex, type Index } from './match';
 import type { Data } from './metrics';
@@ -19,14 +19,14 @@ export const useActive = (): { visit: Visit; store: Store | null } | null => use
   return visit ? { visit, store: visit.storeId ? (await db.stores.get(visit.storeId)) ?? null : null } : null;
 }) ?? null;
 
-const builtIn = buildIndex(BRANDS);
+const builtIn = buildIndex(ALL_BRANDS);
 /** Built-in brands plus the user's own. The user's version wins when names clash. */
 export function useBrands(): { brands: Brand[]; index: Index } {
   const mine = useLiveQuery(() => db.brands.toArray());
   return useMemo(() => {
-    if (!mine?.length) return { brands: BRANDS, index: builtIn };
+    if (!mine?.length) return { brands: ALL_BRANDS, index: builtIn };
     const names = new Set(mine.map((b) => b.name.toLowerCase()));
-    const brands = [...mine, ...BRANDS.filter((b) => !names.has(b.name.toLowerCase()))];
+    const brands = [...mine, ...ALL_BRANDS.filter((b) => !names.has(b.name.toLowerCase()))];
     return { brands, index: buildIndex(brands) };
   }, [mine]);
 }

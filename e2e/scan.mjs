@@ -20,19 +20,20 @@ const jpg = await p0.screenshot({ type: 'jpeg', quality: 92 }); await b0.close()
 const b = await launch(['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${process.cwd().replace(/\\/g, '/')}/e2e/tmp/cam.mjpeg`]);
 const { ctx, page, errors } = await open(b, { permissions: ['camera'] });
 await skip(page); await page.waitForFunction(() => navigator.serviceWorker.controller, null, { timeout: 15000 });
-const title = () => page.locator('.sheet-wrap:not(.closing) h2').last();
-const close = async () => { while (await page.locator('.sheet-wrap:not(.closing)').count()) { await page.keyboard.press('Escape'); await page.waitForTimeout(280); } };
-const photo = async (n, want) => { const t = Date.now(); await page.getByLabel('Photo of a tag').setInputFiles({ name: 't.png', mimeType: 'image/png', buffer: shots[n] }); await title().waitFor({ timeout: 40000 }); const got = await title().innerText(); check(`${n} tag reads ${want ?? 'nothing'} (${Date.now() - t} ms)`, got === (want ?? 'Search brands'), [got, await page.locator('.raw pre').last().textContent()]); };
-for (const [n, , , , want] of TAGS) { await photo(n, want); if (n === 'red') check('edition is upgraded', await page.locator('.verdict .t-rare').isVisible()); if (n === 'light') check('size is read', (await page.getByLabel('Size', { exact: true }).inputValue()) === 'L'); await close(); }
+const card = (p = page) => p.locator('.match h2'), empty = (p = page) => p.locator('.sheet-wrap:not(.closing) h2', { hasText: 'Search brands' });
+const close = async () => { if (await card().count()) await page.getByRole('button', { name: 'Next scan' }).click(); while (await page.locator('.sheet-wrap:not(.closing)').count()) { await page.keyboard.press('Escape'); await page.waitForTimeout(280); } };
+const result = async (p = page) => { await card(p).or(empty(p)).first().waitFor({ timeout: 40000 }); return (await card(p).count()) ? (await card(p).textContent()).replace('Match found: ', '') : null; };
+const photo = async (n, want) => { const t = Date.now(); await page.getByLabel('Photo of a tag').setInputFiles({ name: 't.png', mimeType: 'image/png', buffer: shots[n] }); const got = await result(); check(`${n} tag reads ${want ?? 'nothing'} (${Date.now() - t} ms)`, got === want, got); };
+for (const [n, , , , want] of TAGS) { await photo(n, want); if (n === 'red') check('edition is upgraded', await page.locator('.match .t-rare').isVisible()); if (n === 'light') { await page.getByRole('button', { name: 'Legit check' }).click(); check('size is read', (await page.getByLabel('Size', { exact: true }).inputValue()) === 'L'); await page.getByLabel('Price paid (₱)').last().fill('180'); await page.keyboard.press('Escape'); await page.waitForTimeout(300); check('details keep the price', (await page.locator('.money input').inputValue()) === '180'); } await close(); }
 await page.getByLabel('Photo of a tag').setInputFiles({ name: 'x.png', mimeType: 'image/png', buffer: Buffer.from('broken') }); await page.getByText('could not be opened').waitFor(); check('broken photo explained', true);
-const cam = async (label) => { await page.getByRole('button', { name: 'Scan tag' }).click(); await title().waitFor({ timeout: 40000 }); check(label, (await title().innerText()) === 'Carhartt', [await title().innerText(), await page.locator('.raw pre').last().textContent()]); };
+const cam = async (label) => { await page.getByRole('button', { name: 'Scan tag' }).click(); const got = await result(); check(label, got === 'Carhartt', got); };
 await page.getByText('Fit the brand name').waitFor(); await cam('camera scan reads Carhartt'); await page.screenshot({ path: 'e2e/shots/scan-result.png' }); await close(); await page.screenshot({ path: 'e2e/shots/scan-live.png' });
 await page.getByLabel('Zoom').fill('1.4'); await cam('zoomed scan reads Carhartt'); await close();
-await tab(page, 'Haul'); check('camera stops off the Scan tab', await page.evaluate(() => !document.querySelector('video')));
+await tab(page, 'Manual'); check('camera stops off the Scan tab', await page.evaluate(() => !document.querySelector('video')));
 // Offline: cold start with the network gone
 await ctx.setOffline(true); await page.close(); const p2 = await ctx.newPage();p2.setDefaultTimeout(9000); const e2 = []; p2.on('pageerror', (e) => e2.push(String(e)));
 await p2.goto(URL_); await p2.getByText('Fit the brand name').waitFor(); check('opens with no network', true);
-await p2.getByRole('button', { name: 'Scan tag' }).click(); await p2.locator('.sheet-wrap h2').waitFor({ timeout: 40000 }); check('scans with no network', (await p2.locator('.sheet-wrap h2').innerText()) === 'Carhartt');
-await p2.keyboard.press('Escape'); await p2.waitForTimeout(300); await tab(p2, 'Settings'); await p2.getByText('Ready to scan with no signal').waitFor(); check('offline status is true', true);
+await p2.getByRole('button', { name: 'Scan tag' }).click(); check('scans with no network', (await result(p2)) === 'Carhartt'); await p2.getByRole('button', { name: 'Next scan' }).click();
+ await tab(p2, 'Settings'); await p2.getByText('Ready to scan with no signal').waitFor(); check('offline status is true', true);
 check('no errors', !errors.length && !e2.length, [errors, e2]);
 await finish(b);

@@ -1,6 +1,8 @@
 import { useState } from 'react';
-import { Clock, LocateFixed, MapPin, Plus, Store as StoreIcon } from 'lucide-react';
-import { useData } from '../lib/hooks';
+import { Hourglass, LocateFixed, MapPin, Plus, Search, TriangleAlert } from 'lucide-react';
+import { useActive, useData } from '../lib/hooks';
+import { clock, dayKey, plural } from '../lib/format';
+import { outfitsFor } from '../lib/metrics';
 import { addBuy, deleteStore, moveBuy, saveStore, setVisitStore, startVisit, getSettings, db, type NewBuy } from '../lib/db';
 import { isShortLink, mapsSearch, parsePin, resolveStore, type Candidate, type Resolution } from '../lib/stores';
 import { getFix } from '../lib/platform';
@@ -17,10 +19,10 @@ const REASON: Record<Extract<Resolution, { kind: 'ask' }>['reason'] | 'choose', 
 };
 const metres = (m: number) => (m < 950 ? `${Math.max(1, Math.round(m))} m away` : `${(m / 1000).toFixed(m < 9500 ? 1 : 0)} km away`);
 
-export function ShopForm({ shop, onSaved, startName = '' }: { shop?: Store; onSaved: (s: Store) => void; startName?: string }) {
+export function ShopForm({ shop, onSaved, startName = '', startPin = '' }: { shop?: Store; onSaved: (s: Store) => void; startName?: string; startPin?: string }) {
   const [name, setName] = useState(shop?.name ?? startName);
   const [area, setArea] = useState(shop?.area ?? '');
-  const [pin, setPin] = useState(shop?.lat != null ? `${shop.lat}, ${shop.lng}` : '');
+  const [pin, setPin] = useState(shop?.lat != null ? `${shop.lat}, ${shop.lng}` : startPin);
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [locating, setLocating] = useState(false);
@@ -59,28 +61,45 @@ export function ShopForm({ shop, onSaved, startName = '' }: { shop?: Store; onSa
 }
 
 /** Ranked shops, quick add and "save for later". Never blocks the buy: that is already stored. */
-export function StorePicker({ candidates, reason, onPick, allowPending }: {
-  candidates?: Candidate[]; reason: keyof typeof REASON; onPick: (s: Store | null) => Promise<void> | void; allowPending: boolean;
+export function StorePicker({ candidates, reason, accuracy, onPick, allowPending }: {
+  candidates?: Candidate[]; reason: keyof typeof REASON; accuracy?: number | undefined; onPick: (s: Store | null) => Promise<void> | void; allowPending: boolean;
 }) {
-  const data = useData();
+  const data = useData(), active = useActive();
   const [adding, setAdding] = useState(false);
+  const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
   if (!data) return null;
   const dist = new Map(candidates?.map((c, i) => [c.store.id, { i, m: c.meters }]));
   const recent = [...data.visits].sort((a, b) => b.end - a.end).map((v) => v.storeId);
   const rank = (s: Store) => dist.get(s.id)?.i ?? (recent.includes(s.id) ? recent.indexOf(s.id) : 1e6);
-  const list = [...data.stores].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+  const visits = (s: Store) => data.visits.filter((v) => v.storeId === s.id).length;
+  const most = Math.max(0, ...data.stores.map(visits));
+  const here = active?.store ?? null;
+  const all = [...data.stores].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+  const want = q.trim().toLowerCase();
+  const list = all.filter((s) => (want ? `${s.name} ${s.area}`.toLowerCase().includes(want) : s.id !== here?.id));
   const pick = async (s: Store | null) => { if (busy) return; setBusy(true); try { await onPick(s); } catch { setBusy(false); notify('That did not save. Please try again.'); } };
   return (
     <div className="stack">
-      <p className="muted">{list.length || reason === 'choose' ? REASON[reason] : 'Add the shop you are in, so your finds build its history.'}</p>
-      {list.length > 0 && !adding && <ul className="list">{list.map((s) => {
-        const m = dist.get(s.id)?.m;
-        return <li key={s.id}><button className="item" disabled={busy} onClick={() => void pick(s)}><StoreIcon size={20} className="lead" />
-          <span className="grow"><b>{s.name}</b><small>{[s.area, m != null ? metres(m) : s.lat === null ? 'No pin yet' : ''].filter(Boolean).join(' · ')}</small></span></button></li>;
-      })}</ul>}
-      {adding || !list.length ? <ShopForm onSaved={(s) => void pick(s)} /> : <button className="btn soft" onClick={() => setAdding(true)}><Plus size={18} />Add a new shop</button>}
-      {allowPending && <button className="btn quiet" disabled={busy} onClick={() => void pick(null)}><Clock size={18} />Save as pending pin</button>}
+      <p className="muted">{all.length || reason === 'choose' ? REASON[reason] : 'Add the shop you are in, so your finds build its history.'}{accuracy ? ` Signal: within ${Math.round(accuracy)} m.` : ''}</p>
+      {!adding && all.length > 0 && <>
+        <p className="warn"><TriangleAlert size={18} />Pick the exact shop so your best shops and days stay accurate.</p>
+        {here && active && !want && <section className="group live"><h3>Current active session</h3><div className="item"><MapPin size={22} className="pin-i" /><span className="grow"><b>{here.name}</b><small>{[here.area, `Active visit, last find ${clock(active.visit.end)}`].filter(Boolean).join(' • ')}</small></span></div>
+          <button className="btn tint" disabled={busy} onClick={() => void pick(here)}>Keep here</button></section>}
+        {list.length > 0 && <section className="group"><h3>{candidates?.some((c) => c.meters !== null) ? 'Nearest shops' : 'Saved shops'}</h3><ul>{list.map((s) => {
+          const m = dist.get(s.id)?.m, n = visits(s);
+          return <li key={s.id}><button className="item" disabled={busy} onClick={() => void pick(s)}><MapPin size={22} className="pin-i" />
+            <span className="grow"><b>{s.name}</b><small>{[m != null ? metres(m) : s.lat === null ? 'No pin yet' : '', s.area, plural(n, 'visit'), n > 1 && n === most && 'Most frequent'].filter(Boolean).join(' • ')}</small></span></button></li>;
+        })}</ul></section>}
+        {want && !list.length && <p className="muted">No saved shop matches. Add it below.</p>}
+        {all.length > 3 && <div className="search"><Search size={18} /><input type="search" aria-label="Search saved shops" placeholder="Search saved shops or floor" value={q} maxLength={60} onChange={(e) => setQ(e.target.value)} /></div>}
+      </>}
+      {adding || !all.length ? <ShopForm startName={q.trim()} onSaved={(s) => void pick(s)} /> : null}
+      <div className={!adding && all.length && allowPending ? 'two' : 'stack'}>
+        {!adding && all.length > 0 && <button className="btn soft tall" onClick={() => setAdding(true)}><span><Plus size={18} />Quick add shop</span><small>Name and floor</small></button>}
+        {allowPending && <button className="btn soft tall" disabled={busy} onClick={() => void pick(null)}><span><Hourglass size={18} />Save as pending pin</span><small>Attach the shop later</small></button>}
+      </div>
+      <button className="btn line" onClick={() => closeSheet()}>{allowPending ? 'Close' : 'Cancel'}</button>
     </div>
   );
 }
@@ -92,28 +111,33 @@ const offerChange = (text: string, target: { visit: string } | { buy: string }) 
     closeSheet(() => notify(savedAt(s)));
   }} />) });
 
+const outfitCount = async () => { const day = dayKey(); return outfitsFor(await db.buys.where('day').equals(day).toArray(), await db.outfits.where('day').equals(day).toArray()).length; };
 /** The Sure Buy flow: store the item, then work out the shop. */
 export async function sureBuy(b: NewBuy) {
+  const before = await outfitCount();
   const { buy, visit, needsShop } = await addBuy(b);
   closeAll();
+  const settings = await getSettings();
+  const extra = settings.outfitAlert && (await outfitCount()) > before ? ' Outfit complete!' : '';
   if (!needsShop) {
     const s = visit.storeId ? (await db.stores.get(visit.storeId)) ?? null : null;
-    return offerChange(savedAt(s), { buy: buy.id });
+    return offerChange(savedAt(s) + (extra ? `.${extra}` : ''), { buy: buy.id });
   }
   const stores = await db.stores.toArray();
-  const useGps = (await getSettings()).useLocation && stores.some((s) => s.lat !== null);
+  const useGps = settings.useLocation && stores.some((s) => s.lat !== null);
   if (useGps) notify('Saved. Finding the shop', undefined, 0);
-  const res = resolveStore(stores, useGps ? await getFix(6000) : null, (await db.visits.orderBy('day').reverse().toArray()).map((v) => v.storeId ?? ''));
+  const fix = useGps ? await getFix(6000) : null;
+  const res = resolveStore(stores, fix, (await db.visits.orderBy('day').reverse().toArray()).map((v) => v.storeId ?? ''));
   // The user may have deleted the buy or set the shop while we were waiting for GPS.
   const now = await db.visits.get(visit.id);
   if (!now) return notify('Saved');
   if (now.storeId) return;
   if (res.kind === 'matched') {
     const id = await setVisitStore(visit.id, res.store.id);
-    return offerChange(savedAt(res.store), { visit: id });
+    return offerChange(savedAt(res.store) + (extra ? `.${extra}` : ''), { visit: id });
   }
-  notify('Saved to your haul');
-  openSheet('Which shop?', <StorePicker reason={res.reason} candidates={res.candidates} allowPending onPick={async (s) => {
+  notify(`Saved to your daily collection.${extra}`);
+  openSheet('Which shop did you buy from?', <StorePicker reason={res.reason} accuracy={fix?.accuracy} candidates={res.candidates} allowPending onPick={async (s) => {
     if (s) await setVisitStore(visit.id, s.id);
     closeSheet(() => notify(savedAt(s)));
   }} />);
@@ -123,13 +147,9 @@ export const chooseShopNow = () => openSheet('Where are you?', <StorePicker reas
   if (s) await startVisit(s.id);
   closeSheet(() => { if (s) notify(`You are at ${s.name}`); });
 }} />);
-export const attachPending = (visitId: string) => openSheet('Attach a shop', <StorePicker reason="choose" allowPending={false} onPick={async (s) => {
-  if (s) await setVisitStore(visitId, s.id);
-  closeSheet(() => { if (s) notify(`Added to ${s.name}`); });
-}} />);
 export const addShop = () => openSheet('Add shop', <ShopForm onSaved={(s) => closeSheet(() => notify(`${s.name} added`))} />);
 export const editShop = (shop: Store) => openSheet('Edit shop', <ShopForm shop={shop} onSaved={(s) => closeSheet(() => notify(`${s.name} updated`))} />);
 export const confirmDeleteShop = (shop: Store) => openSheet('Delete shop?', <div className="stack">
-  <p>{shop.name} and its pin will be deleted. Finds from this shop stay in your haul and move to pending pins.</p>
+  <p>{shop.name} and its pin will be deleted. Finds from this shop stay in your collection and move to pending pins.</p>
   <button className="btn danger" onClick={() => void deleteStore(shop.id).then(() => closeAll(() => notify(`${shop.name} deleted`)))}>Delete shop</button>
   <button className="btn soft" onClick={() => closeSheet()}>Keep it</button></div>);

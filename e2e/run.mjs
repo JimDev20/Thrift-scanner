@@ -2,7 +2,7 @@
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 mkdirSync('e2e/shots', { recursive: true });
-const all = [['flows'], ['layout', 'phones'], ['scan'], ['layout', 'wide']];
+const all = [['flows', 'finds'], ['flows', 'fit'], ['layout', 'phones'], ['scan'], ['layout', 'wide']];
 const want = process.argv.slice(2);
 const jobs = all.filter((j) => !want.length || want.includes(j.join(':')) || want.includes(j[0]));
 let bad = 0;

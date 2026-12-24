@@ -10,7 +10,7 @@ interface View { x: number; y: number; k: number } // centre in metres, pixels p
 const MINK = 0.00001, MAXK = 8;
 
 /** Your pins at true distances with no street tiles, so it works with no signal. */
-export function PinMap({ rows, onOpen }: { rows: StoreRow[]; onOpen: (r: StoreRow) => void }) {
+export function PinMap({ rows, selected, onOpen }: { rows: StoreRow[]; selected: string | null; onOpen: (r: StoreRow) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [view, setView] = useState<View | null>(null);
@@ -44,8 +44,9 @@ export function PinMap({ rows, onOpen }: { rows: StoreRow[]; onOpen: (r: StoreRo
     if (!pts.length || !size.w) return { x: 0, y: 0, k: 1 };
     const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
     const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-    const k = Math.min((size.w - 130) / Math.max(60, x1 - x0), (size.h - 130) / Math.max(60, y1 - y0));
-    return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, k: Math.min(MAXK, Math.max(MINK, k)) };
+    const k = Math.min((size.w - 130) / Math.max(60, x1 - x0), (size.h - 160) / Math.max(60, y1 - y0)), kk = Math.min(MAXK, Math.max(MINK, k));
+    // Labels hang under the pins, so the pins sit a little high to stay clear of the scale bar
+    return { x: (x0 + x1) / 2, y: (y0 + y1) / 2 + 35 / kk, k: kk };
   }, [pins, size, mePos]);
   const v = view ?? fit;
   const sx = (x: number) => (x - v.x) * v.k + size.w / 2, sy = (y: number) => (y - v.y) * v.k + size.h / 2;
@@ -79,10 +80,11 @@ export function PinMap({ rows, onOpen }: { rows: StoreRow[]; onOpen: (r: StoreRo
   const order = new Map(rows.map((r, i) => [r.store.id, i]));
   const drawn = [...pins].sort((a, b) => order.get(a.store.id)! - order.get(b.store.id)!).map((p) => {
     const name = p.store.name.length > 18 ? p.store.name.slice(0, 17) + '…' : p.store.name;
-    const x = sx(p.x), y = sy(p.y), w = name.length * 7.4 + 8, b: [number, number, number, number] = [x - w / 2, y + 14, x + w / 2, y + 34];
+    const x = sx(p.x), y = sy(p.y), r = byId.get(p.store.id)!, note = r.rareOutfits ? `#${order.get(p.store.id)! + 1} ${r.heat === 3 ? 'Most rare' : 'Good finds'} • ${r.rareOutfits}` : '';
+    const w = Math.max(name.length * 7.6, note.length * 6.6 + 14) + 6, top = y + (r.heat === 3 ? 30 : 24), b: [number, number, number, number] = [x - w / 2, top, x + w / 2, top + (note ? 42 : 20)];
     const show = !taken.some((t) => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1]);
     if (show) taken.push(b);
-    return { r: byId.get(p.store.id)!, x, y, name, show };
+    return { r, x, y, name, note, show, off: top - y };
   });
   return (
     <div className="map" ref={box} onPointerDown={(e) => { moved.current = 0; ptr.current.set(e.pointerId, { x: e.clientX, y: e.clientY }); }}
@@ -90,12 +92,14 @@ export function PinMap({ rows, onOpen }: { rows: StoreRow[]; onOpen: (r: StoreRo
       {size.w > 0 && <svg width={size.w} height={size.h} role="group" aria-label="Map of your pinned shops">
         {[1, 2, 3, 4].map((i) => <circle key={i} className="ring" cx={size.w / 2} cy={size.h / 2} r={bar * v.k * i} />)}
         {mePos && <g className="me"><circle cx={sx(mePos.x)} cy={sy(mePos.y)} r={16} /><circle cx={sx(mePos.x)} cy={sy(mePos.y)} r={6} /></g>}
-        {[...drawn].reverse().map(({ r, x, y, name, show }) => (
-          <g key={r.store.id} className={`pin h${r.heat}`} role="button" tabIndex={0} transform={`translate(${x} ${y})`}
+        {[...drawn].reverse().map(({ r, x, y, name, note, show, off }) => (
+          <g key={r.store.id} className={`pin h${r.heat} ${r.store.id === selected ? 'sel' : ''}`} role="button" tabIndex={0} transform={`translate(${x} ${y})`}
             aria-label={`${r.store.name}, ${plural(r.rareOutfits, 'rare outfit')}`}
             onClick={() => { if (moved.current < 6) onOpen(r); }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(r); } }}>
-            <circle r={24} fill="transparent" />{r.heat > 0 && <circle className="halo" r={13 + r.heat * 5} />}<circle className="dot" r={12} />
-            <text className="n" dy="4.5">{r.rareOutfits || ''}</text>{show && <text className="nm" dy="29">{name}</text>}
+            <circle r={26} fill="transparent" />{r.heat > 0 && <><circle className="halo" r={r.heat === 3 ? 34 : 26} /><circle className="ringed" r={r.heat === 3 ? 26 : 21} /></>}
+            <path className="dot" d="M0 14C-7 5-10 1-10-4a10 10 0 0 1 20 0c0 5-3 9-10 18z" transform={r.heat === 3 ? 'scale(1.25)' : undefined} />
+            {r.heat === 3 ? <path className="star" d="M0-12l2.3 4.8 5.2.7-3.8 3.7.9 5.2L0-.1l-4.6 2.5.9-5.2-3.8-3.7 5.2-.7z" /> : <circle className="hole" cy="-4" r="3.6" />}
+            {show && <><text className="nm" dy={off + 12}>{name}</text>{note && <><rect className="nb" x={-(note.length * 6.6 + 14) / 2} y={off + 19} width={note.length * 6.6 + 14} height={20} rx={5} /><text className="nt" dy={off + 33}>{note}</text></>}</>}
           </g>))}
       </svg>}
       <div className="map-ctl"><button aria-label="Zoom in" onClick={() => zoom(1.6)}><Plus size={20} /></button><button aria-label="Zoom out" onClick={() => zoom(1 / 1.6)}><Minus size={20} /></button>

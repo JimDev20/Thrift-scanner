@@ -1,13 +1,13 @@
 import { useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
-import { X } from 'lucide-react';
+import { ArrowLeft, X } from 'lucide-react';
 
 /*
  * Tabs live in the URL hash and every open sheet is one history step, so the phone's
  * Back button closes the top sheet first, then returns to the previous tab.
  */
-export const TABS = ['scan', 'brands', 'haul', 'shops', 'fit', 'guide', 'settings'] as const;
+export const TABS = ['scan', 'rankings', 'analytics', 'fit', 'manual', 'settings'] as const;
 export type Tab = (typeof TABS)[number];
-interface Sheet { id: number; title: string; body: ReactNode; closing: boolean }
+interface Sheet { id: number; title: string; body: ReactNode; closing: boolean; full: boolean }
 interface State { tab: Tab; sheets: Sheet[] }
 
 const readTab = (): Tab => { const h = location.hash.slice(1) as Tab; return TABS.includes(h) ? h : 'scan'; };
@@ -29,8 +29,9 @@ addEventListener('popstate', () => {
   const f = after; after = null; f?.();
 });
 
-export function openSheet(title: string, body: ReactNode) {
-  const go = () => { history.pushState({ d: open().length + 1 }, ''); set({ sheets: [...state.sheets, { id: nextId++, title, body, closing: false }] }); };
+/** `full` covers the screen and shows a Back arrow, for reference pages. */
+export function openSheet(title: string, body: ReactNode, full = false) {
+  const go = () => { history.pushState({ d: open().length + 1 }, ''); set({ sheets: [...state.sheets, { id: nextId++, title, body, closing: false, full }] }); };
   if (leaving) { const f = after; after = () => { f?.(); go(); }; } else go();
 }
 const leave = (n: number, then?: () => void) => {
@@ -59,15 +60,16 @@ function SheetView({ sheet, top }: { sheet: Sheet; top: boolean }) {
     return () => { if (back?.isConnected) back.focus({ preventScroll: true }); };
   }, []);
   return (
-    <div className={`sheet-wrap ${sheet.closing ? 'closing' : ''}`} inert={!top}>
+    <div className={`sheet-wrap ${sheet.closing ? 'closing' : ''} ${sheet.full ? 'full' : ''}`} inert={!top}>
       <div className="scrim" onClick={() => closeSheet()} />
       <div className="sheet" role="dialog" aria-modal="true" aria-label={sheet.title} tabIndex={-1} ref={ref}>
         <header className="sheet-head"
           onPointerDown={(e) => { drag.current = e.clientY; }}
           onPointerUp={(e) => { if (drag.current !== null && e.clientY - drag.current > 60) closeSheet(); drag.current = null; }}
           onPointerCancel={() => { drag.current = null; }}>
+          {sheet.full && <button className="icon-btn" aria-label="Back" onClick={() => closeSheet()}><ArrowLeft size={22} /></button>}
           <h2>{sheet.title}</h2>
-          <button className="icon-btn" aria-label="Close" onClick={() => closeSheet()}><X size={20} /></button>
+          {!sheet.full && <button className="icon-btn" aria-label="Close" onClick={() => closeSheet()}><X size={20} /></button>}
         </header>
         <div className="sheet-body">{sheet.body}</div>
       </div>

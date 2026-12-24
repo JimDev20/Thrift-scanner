@@ -18,7 +18,7 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const { request } = e;
   const url = new URL(request.url);
-  if (request.method !== 'GET' || url.origin !== location.origin) return;
+  if (request.method !== 'GET' || url.origin !== location.origin || url.pathname.endsWith('.apk')) return;
   if (url.pathname.includes('/ocr/')) {
     e.respondWith(caches.open(OCR).then(async (c) => {
       const hit = await c.match(request.url, { ignoreVary: true });

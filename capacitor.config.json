@@ -1,8 +1,8 @@
 {
   "appId": "app.ukayscout.scanner",
-  "appName": "Ukay Scout",
+  "appName": "ThriftScan Offline",
   "webDir": "dist",
-  "backgroundColor": "#17233f",
+  "backgroundColor": "#0c0d0f",
   "android": {
     "allowMixedContent": false
   },

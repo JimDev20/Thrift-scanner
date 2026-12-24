@@ -1,4 +1,4 @@
-import type { Body, BodyKind, Category } from './types';
+import type { Body, BodyKind, Category, FitPref } from './types';
 
 export const LIMITS: Record<Exclude<keyof Body, 'kind'>, { min: number; max: number; step: number; label: string; unit: string; how: string }> = {
   height: { min: 120, max: 215, step: 1, label: 'Height', unit: 'cm', how: 'Barefoot, back against a wall.' },
@@ -62,6 +62,12 @@ export function shoeFit(body: Body, insole: number): FitResult {
   if (e <= 2.2) return { name: 'Boxy', ease: e, advice: 'Roomy. Add an insole or thick socks.' };
   return { name: 'Too big', ease: e, advice: 'Your heel will slip.' };
 }
+
+/** How a verdict sits against the user's preferred fit. */
+export const WANTED: Record<FitPref, FitName[]> = { slim: ['Slim', 'Tailored'], regular: ['Tailored', 'Boxy'], oversized: ['Boxy', 'Oversized'] };
+export const feetInches = (cm: number) => { const t = Math.round(cm / 2.54); return `${Math.floor(t / 12)} ft ${t % 12} in`; };
+export const inches = (cm: number) => `${Math.round((cm / 2.54) * 2) / 2} in`;
+export const pounds = (kg: number) => `${Math.round(kg * 2.20462)} lb`;
 
 export const SEASONS = ['Hot and dry', 'Rainy', 'Cool amihan', 'Cold trip'] as const;
 export type Season = (typeof SEASONS)[number];

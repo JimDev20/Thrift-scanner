@@ -24,7 +24,8 @@ export function buildIndex(brands: Brand[]): Index {
   }
   return {
     entries,
-    fuse: new Fuse(entries, { keys: ['tight'], includeScore: true, threshold: 0.34, ignoreLocation: false, distance: 20, minMatchCharLength: 3 }),
+    // The wider list is matched only by exact name, or its thousands of names would cause false hits.
+    fuse: new Fuse(entries.filter((e) => !e.brand.listed), { keys: ['tight'], includeScore: true, threshold: 0.34, ignoreLocation: false, distance: 20, minMatchCharLength: 3 }),
     brands: new Fuse(brands, { keys: [{ name: 'name', weight: 3 }, { name: 'aliases', weight: 2 }, 'country', 'scene', 'editions.name'], includeScore: true, threshold: 0.35, ignoreLocation: true }),
   };
 }
@@ -41,6 +42,7 @@ export function distance(a: string, b: string): number {
   return row[b.length]!;
 }
 
+const TAG_WORDS = /^(SIZE|SMALL|MEDIUM|LARGE|X?XL|COTTON|WOOL|SILK|LINEN|NYLON|POLYESTER|RAYON|LEATHER|DENIM|MADE|WASH|WARM|COLD|DRY|IRON|CLEAN|ONLY|MEN|MENS|WOMEN|WOMENS|KIDS|BOYS|GIRLS|ORIGINAL|CLASSIC|QUALITY|PREMIUM|VINTAGE|AUTHENTIC|SPORT|SPORTSWEAR|FASHION|STYLE|REGULAR|SLIM|RELAXED|FIT|NEW|USA|CHINA|JAPAN|ITALY|KOREA|MEXICO|ENGLAND|FRANCE|PHILIPPINES|JEANS|SHIRT|JACKET|COAT|SHOES|EXCLUSIVE|COLLECTION|UNION|STANDARD|HAND WASH|MACHINE WASH|DRY CLEAN|TRADE ?MARK)$/;
 const has = (hay: string, needle: string) => ` ${hay} `.includes(` ${needle} `);
 
 export function pickEdition(brand: Brand, text: string): Edition {
@@ -61,7 +63,13 @@ export function matchTag(index: Index, raw: string): Match[] {
     if (!old || old.score < score) best.set(brand.id, { brand, score, why, edition: pickEdition(brand, raw) });
   };
 
+  const whole = new Set(raw.split(/\n/).map(norm));
   for (const e of index.entries) {
+    if (e.brand.listed) {
+      // Alone on its own line, or a long name of two words or more. Everyday tag words never count.
+      if (e.key.length > 2 && !TAG_WORDS.test(e.key) && (whole.has(e.key) || (e.key.includes(' ') && e.key.length > 8 && has(text, e.key)))) add(e.brand, 0.86 + Math.min(e.tight.length, 20) / 400, 'exact');
+      continue;
+    }
     // Longer names are stronger evidence. Two-letter names only count when they are nearly all of the tag.
     if (e.key.length <= 2 && text.length > 8) continue;
     if (has(text, e.key)) add(e.brand, 0.9 + Math.min(e.tight.length, 20) / 200, 'exact');

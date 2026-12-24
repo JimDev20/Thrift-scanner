@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie';
-import type { Body, Brand, Buy, Outfit, Settings, Store, Visit } from './types';
+import type { Body, Brand, Buy, Outfit, Photo, Settings, Store, Visit } from './types';
 import { dayKey } from './format';
 import { uid } from './id';
 
@@ -8,7 +8,7 @@ export const DEFAULT_BODY: Record<Body['kind'], Body> = {
   girl: { kind: 'girl', height: 156, weight: 54, chest: 86, shoulder: 38, waist: 70, hips: 93, inseam: 71, foot: 23.5 },
 };
 export const DEFAULT_SETTINGS: Settings = {
-  id: 'me', onboarded: false, body: DEFAULT_BODY.boy, theme: 'system', useLocation: true, activeVisit: null,
+  id: 'me', onboarded: false, body: DEFAULT_BODY.boy, useLocation: true, outfitAlert: true, fitPref: 'regular', activeVisit: null,
 };
 /** A visit goes quiet after this long, so the next buy asks for the shop again. */
 export const VISIT_IDLE_MS = 4 * 3600_000;
@@ -20,11 +20,13 @@ class DB extends Dexie {
   outfits!: Table<Outfit, string>;
   brands!: Table<Brand, string>;
   settings!: Table<Settings, string>;
+  photos!: Table<Photo, string>;
   constructor() {
     super('ukay-scout');
     this.version(1).stores({
       stores: 'id, name', visits: 'id, day, storeId', buys: 'id, day, visitId, at', outfits: 'id, day', brands: 'id, name', settings: 'id',
     });
+    this.version(2).stores({ photos: 'id, buyId, at' });
   }
 }
 export const db = new DB();
@@ -33,7 +35,7 @@ export const getSettings = async (): Promise<Settings> => ({ ...DEFAULT_SETTINGS
 export const saveSettings = (patch: Partial<Settings>) =>
   db.transaction('rw', db.settings, async () => { await db.settings.put({ ...(await getSettings()), ...patch, id: 'me' }); });
 
-const all = () => [db.stores, db.visits, db.buys, db.outfits, db.settings];
+const all = () => [db.stores, db.visits, db.buys, db.outfits, db.settings, db.photos];
 
 /** The visit new buys should join, or null when it is another day or has gone quiet. */
 export async function currentVisit(now = Date.now()): Promise<Visit | null> {
@@ -123,7 +125,9 @@ export const deleteBuy = (id: string): Promise<() => Promise<void>> =>
     if (!buy) return async () => {};
     const visit = await db.visits.get(buy.visitId);
     const outfits = (await db.outfits.where('day').equals(buy.day).toArray()).filter((o) => o.buyIds.includes(id));
+    const photos = await db.photos.where('buyId').equals(id).toArray();
     await db.buys.delete(id);
+    await db.photos.bulkDelete(photos.map((p) => p.id));
     for (const o of outfits) {
       const buyIds = o.buyIds.filter((x) => x !== id);
       if (buyIds.length < 2) await db.outfits.delete(o.id);
@@ -134,6 +138,7 @@ export const deleteBuy = (id: string): Promise<() => Promise<void>> =>
       if (visit && !(await db.visits.get(visit.id))) await db.visits.put(visit);
       await db.buys.put(buy);
       await db.outfits.bulkPut(outfits);
+      await db.photos.bulkPut(photos);
     });
   });
 

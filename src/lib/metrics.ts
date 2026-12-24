@@ -57,15 +57,16 @@ export function dayView(d: Data, day: string): DayView {
 
 export interface StoreRow {
   store: Store; visits: number; buys: number; tiers: Record<Tier, number>;
-  rare: number; rareOutfits: number; paid: number; heat: 0 | 1 | 2 | 3;
+  rare: number; outfits: number; rareOutfits: number; hitRate: number; paid: number; heat: 0 | 1 | 2 | 3;
 }
 /** Store x rarity, best shop first. Pending buys are left out: they have no shop yet. */
 export function storeRows(d: Data): StoreRow[] {
   const visitStore = new Map(d.visits.map((v) => [v.id, v.storeId]));
-  const rareOutfits = new Map<string, number>();
+  const rareOutfits = new Map<string, number>(), outfits = new Map<string, number>();
   for (const day of new Set(d.buys.map((b) => b.day))) {
     for (const o of outfitsFor(d.buys.filter((b) => b.day === day), d.outfits.filter((x) => x.day === day))) {
       const shops = new Set(o.buys.filter((b) => isRare(b.tier)).map((b) => visitStore.get(b.visitId)));
+      for (const s of new Set(o.buys.map((b) => visitStore.get(b.visitId)))) if (s) outfits.set(s, (outfits.get(s) ?? 0) + 1);
       for (const s of shops) if (s) rareOutfits.set(s, (rareOutfits.get(s) ?? 0) + 1);
     }
   }
@@ -74,7 +75,7 @@ export function storeRows(d: Data): StoreRow[] {
     const tiers = Object.fromEntries(TIERS.map((t) => [t, buys.filter((b) => b.tier === t).length])) as Record<Tier, number>;
     return {
       store, visits: d.visits.filter((v) => v.storeId === store.id).length, buys: buys.length, tiers,
-      rare: rareCount(buys), rareOutfits: rareOutfits.get(store.id) ?? 0, paid: sum(buys, (b) => b.paid), heat: 0 as StoreRow['heat'],
+      rare: rareCount(buys), outfits: outfits.get(store.id) ?? 0, rareOutfits: rareOutfits.get(store.id) ?? 0, hitRate: buys.length ? rareCount(buys) / buys.length : 0, paid: sum(buys, (b) => b.paid), heat: 0 as StoreRow['heat'],
     };
   }).sort((a, b) => b.rareOutfits - a.rareOutfits || b.rare - a.rare || b.buys - a.buys || a.store.name.localeCompare(b.store.name));
   const max = Math.max(0, ...rows.map((r) => r.rareOutfits));
