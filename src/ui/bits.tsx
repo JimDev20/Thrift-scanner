@@ -3,12 +3,12 @@ import { Minus, Plus, Star, WifiOff } from 'lucide-react';
 import { TIER_GRADE, TIER_LABEL, type Tier } from '../lib/types';
 
 /** Rarity badge. The full form adds the grade, as in "Mythic • S-Tier". */
-export const TierTag = ({ tier, full }: { tier: Tier; full?: boolean }) => (
-  <span className={`tag t-${tier.toLowerCase()}`}><Star size={13} fill="currentColor" strokeWidth={0} aria-hidden="true" />{TIER_LABEL[tier]}{full && ` • ${TIER_GRADE[tier]}${tier === 'MYTHIC' ? ' Grail' : ''}`}</span>
+export const TierTag = ({ tier, full, grade }: { tier: Tier; full?: boolean; grade?: boolean }) => (
+  <span className={`tag t-${tier.toLowerCase()}`}><Star size={13} fill="currentColor" strokeWidth={0} aria-hidden="true" />{TIER_LABEL[tier]}{full ? ` • ${TIER_GRADE[tier]}${tier === 'MYTHIC' ? ' Grail' : ''}` : grade ? ` (${TIER_GRADE[tier]})` : ''}</span>
 );
 export const LocalPill = () => <span className="local"><WifiOff size={14} aria-hidden="true" />Offline mode • Local DB</span>;
 
-export function Page({ title, sub, actions, tabs, children }: { title: string; sub?: ReactNode; actions?: ReactNode; tabs?: ReactNode; children: ReactNode }) {
+export function Page({ title, sub, actions, tabs, children }: { title: ReactNode; sub?: ReactNode; actions?: ReactNode; tabs?: ReactNode; children: ReactNode }) {
   return (
     <>
       <div className="strip"><LocalPill /></div>
@@ -53,7 +53,7 @@ export function Chips<T extends string>({ label, value, options, onPick }: { lab
     </div>
   );
 }
-export function Segments<T extends string>({ label, value, options, onPick }: { label: string; value: T; options: readonly { value: T; label: string }[]; onPick: (v: T) => void }) {
+export function Segments<T extends string>({ label, value, options, onPick }: { label: string; value: T; options: readonly { value: T; label: ReactNode }[]; onPick: (v: T) => void }) {
   return (
     <div className="segs" role="group" aria-label={label}>
       {options.map((o) => <button type="button" key={o.value} aria-pressed={o.value === value} onClick={() => onPick(o.value)}>{o.label}</button>)}
@@ -74,7 +74,7 @@ export function Stepper({ label, how, unit, alt, value, min, max, step, slide, o
         <button type="button" aria-label={`More ${label.toLowerCase()}`} disabled={value >= max} onClick={() => to(value + step)}><Plus size={18} /></button>
       </div>
       {slide && <input type="range" aria-label={`${label} slider`} min={min} max={max} step={step} value={value} style={{ '--p': `${((value - min) / (max - min)) * 100}%` } as CSSProperties} onChange={(e) => to(Number(e.target.value))} />}
-      <small id={`${id}h`}>{alt}. {how}</small>
+      <small id={`${id}h`}><b>{alt}</b><span>{how}</span></small>
     </div>
   );
 }

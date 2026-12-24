@@ -83,21 +83,21 @@ export function StorePicker({ candidates, reason, accuracy, onPick, allowPending
     <div className="stack">
       <p className="muted">{all.length || reason === 'choose' ? REASON[reason] : 'Add the shop you are in, so your finds build its history.'}{accuracy ? ` Signal: within ${Math.round(accuracy)} m.` : ''}</p>
       {!adding && all.length > 0 && <>
-        <p className="warn"><TriangleAlert size={18} />Pick the exact shop so your best shops and days stay accurate.</p>
-        {here && active && !want && <section className="group live"><h3>Current active session</h3><div className="item"><MapPin size={22} className="pin-i" /><span className="grow"><b>{here.name}</b><small>{[here.area, `Active visit, last find ${clock(active.visit.end)}`].filter(Boolean).join(' • ')}</small></span></div>
-          <button className="btn tint" disabled={busy} onClick={() => void pick(here)}>Keep here</button></section>}
-        {list.length > 0 && <section className="group"><h3>{candidates?.some((c) => c.meters !== null) ? 'Nearest shops' : 'Saved shops'}</h3><ul>{list.map((s) => {
+        <p className="warn"><TriangleAlert size={15} />Pick the exact shop to ensure accurate analytics & good-find day tracking.</p>
+        {here && active && !want && <section className="group live"><h3>Current Active Session</h3><div className="item"><MapPin size={18} className="pin-i" fill="currentColor" /><span className="grow"><b>{here.name}</b><small>{[here.area, `Active visit, last find ${clock(active.visit.end)}`].filter(Boolean).join(' • ')}</small></span></div>
+          <button className="btn tint" disabled={busy} onClick={() => void pick(here)}>Keep Here (Lock Session)</button></section>}
+        {list.length > 0 && <section className="group"><h3>{candidates?.some((c) => c.meters !== null) ? 'Nearest & Smart Candidates' : 'Saved Shops'}</h3><ul>{list.map((s) => {
           const m = dist.get(s.id)?.m, n = visits(s);
-          return <li key={s.id}><button className="item" disabled={busy} onClick={() => void pick(s)}><MapPin size={22} className="pin-i" />
-            <span className="grow"><b>{s.name}</b><small>{[m != null ? metres(m) : s.lat === null ? 'No pin yet' : '', s.area, plural(n, 'visit'), n > 1 && n === most && 'Most frequent'].filter(Boolean).join(' • ')}</small></span></button></li>;
+          return <li key={s.id}><button className="item" disabled={busy} onClick={() => void pick(s)}><MapPin size={18} className="pin-i" fill="currentColor" />
+            <span className="grow"><b>{s.name}</b><small>{[m != null ? metres(m) : s.lat === null ? 'No pin yet' : '', s.area, plural(n, 'visit'), n > 1 && n === most && 'Most Frequent'].filter(Boolean).join(' • ')}</small></span></button></li>;
         })}</ul></section>}
         {want && !list.length && <p className="muted">No saved shop matches. Add it below.</p>}
-        {all.length > 3 && <div className="search"><Search size={18} /><input type="search" aria-label="Search saved shops" placeholder="Search saved shops or floor" value={q} maxLength={60} onChange={(e) => setQ(e.target.value)} /></div>}
+        {all.length > 3 && <div className="search"><Search size={18} /><input type="search" aria-label="Search saved shops" placeholder="Search saved shops, floor, or area..." value={q} maxLength={60} onChange={(e) => setQ(e.target.value)} /></div>}
       </>}
       {adding || !all.length ? <ShopForm startName={q.trim()} onSaved={(s) => void pick(s)} /> : null}
       <div className={!adding && all.length && allowPending ? 'two' : 'stack'}>
-        {!adding && all.length > 0 && <button className="btn soft tall" onClick={() => setAdding(true)}><span><Plus size={18} />Quick add shop</span><small>Name and floor</small></button>}
-        {allowPending && <button className="btn soft tall" disabled={busy} onClick={() => void pick(null)}><span><Hourglass size={18} />Save as pending pin</span><small>Attach the shop later</small></button>}
+        {!adding && all.length > 0 && <button className="btn soft tall" onClick={() => setAdding(true)}><span><Plus size={18} />Quick Add Shop</span><small>(Name & Floor offline)</small></button>}
+        {allowPending && <button className="btn soft tall" disabled={busy} onClick={() => void pick(null)}><span><Hourglass size={18} />Save as Pending Pin</span><small>(Pin on Maps later when online)</small></button>}
       </div>
       <button className="btn line" onClick={() => closeSheet()}>{allowPending ? 'Close' : 'Cancel'}</button>
     </div>

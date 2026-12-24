@@ -1,6 +1,6 @@
 import { Component, StrictMode, useEffect, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BookOpen, ChartNoAxesColumn, ScanBarcode, Settings as Cog, Trophy } from 'lucide-react';
+import { BookOpen, Map as MapIcon, ScanBarcode, Settings as Cog, Trophy } from 'lucide-react';
 import { App as Native } from '@capacitor/app';
 import '@fontsource-variable/roboto/wght.css';
 import './app.css';
@@ -19,7 +19,7 @@ import { Settings } from './screens/Settings';
 import { Onboarding } from './screens/Onboarding';
 
 const NAV: { id: Tab; label: string; icon: typeof Cog | typeof Hanger; more?: boolean }[] = [
-  { id: 'scan', label: 'Scan', icon: ScanBarcode }, { id: 'rankings', label: 'Rarity Rankings', icon: Trophy }, { id: 'analytics', label: 'Analytics & Map', icon: ChartNoAxesColumn },
+  { id: 'scan', label: 'Scan', icon: ScanBarcode }, { id: 'rankings', label: 'Rarity Rankings', icon: Trophy }, { id: 'analytics', label: 'Analytics & Map', icon: MapIcon },
   { id: 'fit', label: 'Fitting Room', icon: Hanger }, { id: 'manual', label: 'Manual', icon: BookOpen }, { id: 'settings', label: 'Settings', icon: Cog, more: true },
 ];
 
@@ -36,12 +36,12 @@ function App() {
   }, [ready]);
   useEffect(() => { document.getElementById('main')?.scrollTo(0, 0); }, [tab]);
   if (!settings) return <div className="boot" />;
-  const covered = sheets.some((s) => !s.closing);
+  const covered = sheets.some((s) => !s.closing), modal = sheets.some((s) => !s.closing && !s.full);
   return (
     <>
-      {settings.onboarded ? <div className="app" inert={covered}>
-        <nav className="tabs" aria-label="Main">{NAV.map(({ id, label, icon: I, more }) => <button key={id} className={more ? 'more' : ''} aria-current={tab === id ? 'page' : undefined} onClick={() => goTab(id)}><I size={23} strokeWidth={tab === id ? 2.4 : 1.9} /><span>{label}</span></button>)}</nav>
-        <main id="main" key={tab} className={tab === 'scan' ? 'm-scan' : ''}>
+      {settings.onboarded ? <div className="app">
+        <nav className="tabs" aria-label="Main" inert={modal}>{NAV.map(({ id, label, icon: I, more }) => <button key={id} className={more ? 'more' : ''} aria-current={tab === id ? 'page' : undefined} onClick={() => goTab(id)}><I size={21} strokeWidth={tab === id ? 2.4 : 1.9} /><span>{label}</span></button>)}</nav>
+        <main id="main" key={tab} inert={covered} className={tab === 'scan' ? 'm-scan' : ''}>
           {tab === 'scan' ? <Scan paused={covered} /> : tab === 'rankings' ? <Rankings /> : tab === 'analytics' ? <Analytics /> : tab === 'fit' ? <Fit /> : tab === 'manual' ? <Manual /> : <Settings />}
         </main>
       </div> : <Onboarding settings={settings} />}

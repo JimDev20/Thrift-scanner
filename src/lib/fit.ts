@@ -112,6 +112,9 @@ export const LOOKS: Look[] = [
   { id: 'polo', name: 'Polo and pleats', season: 'Rainy', kinds: both, why: 'Tidy enough for work, with no long hems to get wet.',
     top: { shape: 'polo', name: 'Piqué polo', color: '#1f5b45' }, bottom: { shape: 'wide', name: 'Cropped pleated trousers', color: '#8c8576' },
     shoes: { shape: 'loafer', name: 'Rubber-sole loafers', color: '#24201f' }, extras: [{ shape: 'belt', name: 'Black belt', color: '#1f1d1d' }] },
+  { id: 'wind', name: 'Windbreaker and double-knees', season: 'Cool amihan', kinds: both, why: 'A light shell blocks the breeze and duck canvas lasts for years.',
+    top: { shape: 'tee', name: 'White boxy tee', color: '#ddd5c6' }, bottom: { shape: 'jeans', name: 'Duck double-knee work pants', color: '#8f7c60' },
+    outer: { name: 'Vintage windbreaker', color: '#aa9e90' }, shoes: { shape: 'boot', name: 'Moc-toe leather boots', color: '#97502f' }, extras: [{ shape: 'tote', name: 'Thrifted messenger bag', color: '#85704f' }] },
   { id: 'chore', name: 'Chore coat and white tee', season: 'Cool amihan', kinds: both, why: 'One cotton layer is enough for a breezy evening.',
     top: { shape: 'tee', name: 'White tee', color: '#f1efe9' }, bottom: { shape: 'jeans', name: 'Selvedge denim', color: '#2f4470' },
     outer: { name: 'Duck chore coat', color: '#a8743d' }, shoes: { shape: 'boot', name: 'Moc-toe boots', color: '#8a4b26' }, extras: [{ shape: 'beanie', name: 'Knit beanie', color: '#2c3440' }] },
@@ -133,3 +136,13 @@ export const LOOK_SLOTS: { key: 'outer' | 'top' | 'bottom' | 'shoes'; cat: Categ
   { key: 'outer', cat: 'outer', label: 'Jacket' }, { key: 'top', cat: 'top', label: 'Top' },
   { key: 'bottom', cat: 'bottom', label: 'Bottom' }, { key: 'shoes', cat: 'footwear', label: 'Shoes' },
 ];
+
+/** How a piece without a photo is drawn: its shape and a usual colour, judged from its name. */
+export function drawPiece(cat: Category, text: string): { slot: 'top' | 'outer' | 'bottom' | 'shoes' | 'extra'; shape: string; color: string; name: string } {
+  const t = text.toLowerCase(), has = (r: RegExp) => r.test(t), name = text;
+  if (cat === 'outer') return { slot: 'outer', shape: '', name, color: has(/denim|trucker/) ? '#3f5f8c' : has(/duck|carhartt|detroit|chore|canvas/) ? '#a8743d' : has(/leather|perfecto|moto/) ? '#2a2527' : has(/puffer|nuptse|down/) ? '#23262d' : has(/wax|barbour|bedale|m-65|ma-1/) ? '#5b5f45' : has(/coat|trench/) ? '#b98a52' : '#aa9e90' };
+  if (cat === 'bottom') return { slot: 'bottom', shape: has(/skirt/) ? 'skirt' : has(/short/) ? 'shorts' : has(/wide|baggy|cargo/) ? 'wide' : 'jeans', name, color: has(/jean|denim|501|505|517|levi|wrangler|lee\b|selvedge/) ? '#2f4470' : has(/black/) ? '#25262a' : '#8f7c60' };
+  if (cat === 'footwear') return { slot: 'shoes', shape: has(/boot|1460|red wing|timberland/) ? 'boot' : has(/loafer|1461|oxford/) ? 'loafer' : has(/sandal|birkenstock/) ? 'sandal' : 'sneaker', name, color: has(/martens|1460|1461/) ? '#1f1d1f' : has(/boot|loafer|red wing/) ? '#97502f' : has(/chuck|converse|vans/) ? '#22242a' : '#dfe0de' };
+  if (cat === 'accessory') return { slot: 'extra', shape: has(/beanie/) ? 'beanie' : has(/cap\b|hat/) ? 'cap' : has(/belt/) ? 'belt' : has(/scarf/) ? 'scarf' : 'tote', name: `${text} bag`, color: '#85704f' };
+  return { slot: 'top', shape: has(/weave|sweat|hood|knit|fleece|crewneck|jumper/) ? 'sweat' : has(/polo/) ? 'polo' : has(/flannel|shirt(?!.*tee)/) && !has(/t-shirt/) ? 'shirt' : has(/tank/) ? 'tank' : 'tee', name, color: has(/reverse weave/) ? '#a9afb6' : has(/flannel/) ? '#a13a31' : has(/polo/) ? '#1f5b45' : '#ddd5c6' };
+}

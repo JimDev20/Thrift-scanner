@@ -1,5 +1,5 @@
 import { useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
-import { ArrowLeft, X } from 'lucide-react';
+import { ArrowLeft, WifiOff, X } from 'lucide-react';
 
 /*
  * Tabs live in the URL hash and every open sheet is one history step, so the phone's
@@ -62,7 +62,8 @@ function SheetView({ sheet, top }: { sheet: Sheet; top: boolean }) {
   return (
     <div className={`sheet-wrap ${sheet.closing ? 'closing' : ''} ${sheet.full ? 'full' : ''}`} inert={!top}>
       <div className="scrim" onClick={() => closeSheet()} />
-      <div className="sheet" role="dialog" aria-modal="true" aria-label={sheet.title} tabIndex={-1} ref={ref}>
+      <div className="sheet" role="dialog" aria-modal={!sheet.full} aria-label={sheet.title} tabIndex={-1} ref={ref}>
+        {sheet.full && <div className="strip"><span className="local"><WifiOff size={12} aria-hidden="true" />Offline mode • Local DB</span></div>}
         <header className="sheet-head"
           onPointerDown={(e) => { drag.current = e.clientY; }}
           onPointerUp={(e) => { if (drag.current !== null && e.clientY - drag.current > 60) closeSheet(); drag.current = null; }}
