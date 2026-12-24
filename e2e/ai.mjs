@@ -6,12 +6,14 @@ const btn = (n, o = {}) => page.getByRole('button', { name: n, ...o }), seen = a
 const calls = [], logs = []; let mode = 'good'; page.on('console', (m) => logs.push(m.text()));
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
 const find = { brand: 'Carhartt', item: 'Detroit jacket', category: 'outer', confidence: 'High', era: '1990s', made_in: 'USA', material: 'Cotton duck', color: 'Brown', size: 'L', clues: ['Square woven label', '<img src=x onerror=alert(1)>'], checks: ['Zip brand'], resale_low_php: 5000, resale_high_php: 15000 };
+// A tee on a loud striped floor: colour alone cannot find it.
+const TEE = [[200, 200], [800, 200], [800, 400], [700, 400], [700, 800], [300, 800], [300, 400], [200, 400]];
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 await ctx.route((u) => u.origin !== new URL(URL_).origin && u.protocol.startsWith('http'), async (r) => {
   const q = r.request(), u = new URL(q.url()); calls.push({ url: q.url(), host: u.host, key: q.headers()['x-goog-api-key'], body: q.postData() ?? '' });
   if (q.method() === 'OPTIONS') return r.fulfill({ status: 200, headers: cors });
   if (u.host === 'generativelanguage.googleapis.com') return mode === 'badkey' ? r.fulfill({ status: 400, headers: cors, json: { error: { details: [{ reason: 'API_KEY_INVALID' }] } } }) : mode === 'full' ? r.fulfill({ status: 429, headers: cors, json: {} })
-    : r.fulfill({ headers: cors, json: { candidates: [{ content: { parts: [{ text: JSON.stringify(mode === 'new' ? { ...find, brand: 'Zzyqx Goods' } : mode === 'nophotos' ? { ...find, brand: 'Nike' } : find) }] } }] } });
+    : r.fulfill({ headers: cors, json: { candidates: [{ content: { parts: [{ text: JSON.stringify(q.postData()?.includes('Trace the one') ? (mode === 'noedge' ? { outlines: [] } : { category: 'top', outlines: [TEE] }) : mode === 'new' ? { ...find, brand: 'Zzyqx Goods' } : mode === 'nophotos' ? { ...find, brand: 'Nike' } : find) }] } }] } });
   if (u.host === 'api.openverse.org') return u.pathname.endsWith('/thumb/') ? r.fulfill({ contentType: 'image/png', body: png }) : mode === 'nophotos' ? r.fulfill({ status: 429, headers: cors, json: {} })
     : r.fulfill({ headers: cors, json: { results: [{ id: '1', title: 'Carhartt work jacket', creator: 'Ana', license: 'by-sa', license_version: '4.0', thumbnail: 'https://api.openverse.org/v1/images/1/thumb/', foreign_landing_url: 'https://www.flickr.com/a' }] } });
   if (u.host === 'commons.wikimedia.org') return r.fulfill(mode === 'nophotos' ? { status: 503, headers: cors, json: {} } : { headers: cors, json: {} });
@@ -42,6 +44,18 @@ await tab(page, 'Scan'); mode = 'new'; await photo(); check('a brand not in the 
 mode = 'nophotos'; await photo(); check('busy photo site is explained', await page.getByText('The photo site may be busy').waitFor({ timeout: 12000 }).then(() => true, () => false)); await page.keyboard.press('Escape'); await page.waitForTimeout(300);
 mode = 'full'; await photo(); check('used-up free searches are explained', await seen('free searches are used up')); mode = 'badkey'; await photo(); check('a refused key is explained', await seen('did not accept this key')); mode = 'good';
 await ctx.setOffline(true); await photo(); check('offline is explained', await seen('AI search needs internet')); await ctx.setOffline(false);
+const busy = Buffer.from(await page.evaluate((t) => { const c = document.createElement('canvas'); c.width = c.height = 400; const g = c.getContext('2d'); for (let i = 0; i < 400; i += 10) { g.fillStyle = ['#c22', '#2c2', '#fff', '#111'][(i / 10) % 4]; g.fillRect(i, 0, 10, 400); } g.fillStyle = '#25b'; g.beginPath(); t.forEach(([x, y]) => g.lineTo(x * 0.4, y * 0.4)); g.fill(); return c.toDataURL('image/png').split(',')[1]; }, TEE), 'base64');
+await tab(page, 'Fitting Room'); await btn('My Pieces').click(); await btn('Add your first piece').click(); await page.getByLabel('Photo of the piece', { exact: true }).setInputFiles({ name: 'b.png', mimeType: 'image/png', buffer: busy });
+check('a busy floor offers the AI cut', await btn('Cut out with AI (online)').waitFor().then(() => true, () => false)); const n0 = calls.length; await page.waitForTimeout(400); check('photo is not sent before the tap', calls.length === n0);
+mode = 'noedge'; await btn('Cut out with AI (online)').click(); check('no edge found is explained', await seen('could not find the edge')); mode = 'good';
+await btn('Cut out with AI (online)').click(); check('AI edge is used', await seen('Cut out along the edge the AI found'));
+await page.screenshot({ path: 'e2e/shots/iphone-aicut.png' });
+await page.getByLabel('Armpit to armpit (cm)').fill('54'); await page.getByLabel('Collar to hem (cm)').fill('70'); await btn('Save and try on').click(); await page.locator('.avatar image').first().waitFor();
+const cutted = await page.locator('.avatar image').first().evaluate(async (e) => { const i = new Image(); i.src = e.getAttribute('href'); await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d'); g.drawImage(i, 0, 0); const p = (x, y) => [...g.getImageData(Math.floor(x * i.width), Math.floor(y * i.height), 1, 1).data]; return { r: i.width / i.height, mid: p(0.5, 0.5), under: p(0.05, 0.9), w: +e.getAttribute('width'), h: +e.getAttribute('height') }; });
+check('floor is gone and the piece stays', cutted.mid[3] === 255 && cutted.mid[2] > 150 && cutted.under[3] < 10, cutted); check('real size on the avatar', Math.abs(cutted.h - 70) < 0.3 && Math.abs(cutted.w * (400 / 600) - 54 * 2 * 0.356) < 1.5, cutted);
+await page.screenshot({ path: 'e2e/shots/iphone-aifit.png' });
+await tab(page, 'Scan'); await photo(); await btn('Fit my real photo').click(); check('AI result photo opens in the fitting form', (await page.getByLabel('Name (optional)').inputValue()) === 'Carhartt Detroit jacket' && await page.locator('.shot img').isVisible());
+await page.getByLabel('Armpit to armpit (cm)').fill('60'); await page.getByLabel('Collar to hem (cm)').fill('66'); await btn('Save and try on').click(); check('and goes on the avatar', await page.locator('.avatar image').nth(1).waitFor({ timeout: 6000 }).then(() => true, () => false));
 await tab(page, 'Settings'); const [dl] = await Promise.all([page.waitForEvent('download'), btn('Export backup').click()]); check('key is not in the backup', !readFileSync(await dl.path(), 'utf8').includes(KEY));
 await btn('Delete all data').click(); await btn('Delete all data').last().click(); await seen('All data deleted'); check('delete all data also removes the key', await page.evaluate((k) => !JSON.stringify(localStorage).includes(k), KEY));
 await finish(b);

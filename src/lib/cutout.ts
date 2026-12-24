@@ -1,4 +1,5 @@
 import type { Body, Category } from './types';
+import type { Outline } from './ai';
 
 /** Shape of a piece in its photo. All values are shares of the cropped photo's width. */
 export interface Shape { body: number; bodyAt: number; waist: number; waistAt: number }
@@ -22,6 +23,11 @@ export function maskOf(px: Uint8ClampedArray, w: number, h: number, tol = 34): M
     for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w])
       if (j >= 0 && j < n && keep[j] && off(j) < tol * 3 && near(i, j, tol)) { keep[j] = 0; queue.push(j); }
   }
+  return shapeOf(keep, w, h);
+}
+/** Measures a piece from the pixels that belong to it. */
+export function shapeOf(keep: Uint8Array, w: number, h: number): Mask {
+  const n = w * h;
   // Ignore specks: a row or column counts only when enough of it is kept.
   const rows = new Array<number>(h).fill(0), cols = new Array<number>(w).fill(0);
   let sum = 0;
@@ -53,15 +59,21 @@ export function maskOf(px: Uint8ClampedArray, w: number, h: number, tol = 34): M
 }
 
 export interface Cut extends Shape { data: string; w: number; h: number; clean: boolean }
-/** Shrinks a photo and removes its plain background, all on the phone. */
-export function cutPhoto(src: HTMLCanvasElement, remove: boolean): Cut {
+/** Shrinks a photo and removes its background on the phone: a plain one by colour, or any other along the given outline. */
+export function cutPhoto(src: HTMLCanvasElement, remove: boolean, outline?: Outline['parts']): Cut {
   const k = Math.min(1, 560 / Math.max(src.width, src.height)), c = document.createElement('canvas');
   c.width = Math.max(1, Math.round(src.width * k)); c.height = Math.max(1, Math.round(src.height * k));
   const g = c.getContext('2d', { willReadFrequently: true })!;
   g.imageSmoothingQuality = 'high';
   g.drawImage(src, 0, 0, c.width, c.height);
-  const img = g.getImageData(0, 0, c.width, c.height), m = maskOf(img.data, c.width, c.height), use = remove && m.clean;
-  if (use) for (let i = 0; i < m.keep.length; i++) if (!m.keep[i]) img.data[i * 4 + 3] = 0;
+  if (remove && outline) {
+    g.globalCompositeOperation = 'destination-in'; g.beginPath();
+    for (const l of outline) { l.forEach(([x, y], i) => (i ? g.lineTo(x * c.width, y * c.height) : g.moveTo(x * c.width, y * c.height))); g.closePath(); }
+    g.fill();
+  }
+  const img = g.getImageData(0, 0, c.width, c.height);
+  const m = remove && outline ? shapeOf(Uint8Array.from({ length: c.width * c.height }, (_, i) => (img.data[i * 4 + 3]! > 127 ? 1 : 0)), c.width, c.height) : maskOf(img.data, c.width, c.height), use = remove && m.clean;
+  if (use) for (let i = 0; i < m.keep.length; i++) if (!m.keep[i] && !outline) img.data[i * 4 + 3] = 0;
   g.putImageData(img, 0, 0);
   const out = document.createElement('canvas'), b = use ? m : { x: 0, y: 0, w: c.width, h: c.height };
   out.width = b.w; out.height = b.h;

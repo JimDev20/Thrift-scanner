@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Camera, ImageUp, Trash2 } from 'lucide-react';
+import { Camera, ImageUp, Sparkles, Trash2 } from 'lucide-react';
 import { db } from '../lib/db';
 import { uid } from '../lib/id';
 import { num } from '../lib/format';
@@ -10,6 +10,8 @@ import { CATEGORIES, CATEGORY_LABEL, type Category, type Photo } from '../lib/ty
 import { closeSheet, notify, openSheet } from './nav';
 import { Chips, Field, Switch } from './bits';
 import { Garment } from './Garment';
+import { askOutline } from './ai';
+import type { Outline } from '../lib/ai';
 
 export const usePhotos = () => useLiveQuery(() => db.photos.orderBy('at').reverse().toArray());
 /** Shows the piece's own photo when there is one. */
@@ -29,19 +31,22 @@ export const MEASURE: Record<Category, { across: string; min: number; max: numbe
 };
 const read = (s: string, lo: number, hi: number) => { const n = num(s); return n !== null && n >= lo && n <= hi ? n : null; };
 
-function PhotoForm({ start, buyId, name: n0 = '', cat: c0 = 'top', onDone }: { start?: Photo; buyId?: string; name?: string; cat?: Category; onDone?: (p: Photo) => void }) {
+function PhotoForm({ start, photo, buyId, name: n0 = '', cat: c0 = 'top', onDone }: { start?: Photo; photo?: HTMLCanvasElement; buyId?: string; name?: string; cat?: Category; onDone?: (p: Photo) => void }) {
   const [cat, setCat] = useState<Category>(start?.cat ?? c0);
   const [name, setName] = useState(start?.name ?? n0);
   const [across, setAcross] = useState(start ? String(start.across) : '');
   const [length, setLength] = useState(start?.length ? String(start.length) : '');
-  const [src, setSrc] = useState<HTMLCanvasElement | null>(null);
+  const [src, setSrc] = useState<HTMLCanvasElement | null>(photo ?? null);
+  const [edge, setEdge] = useState<Outline['parts'] | null>(null), [asking, setAsking] = useState(false);
+  const live = useRef(src); live.current = src;
   const [remove, setRemove] = useState(true);
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const take = useRef<HTMLInputElement>(null), pick = useRef<HTMLInputElement>(null);
-  const cut: Cut | Photo | null = useMemo(() => (src ? cutPhoto(src, remove) : start ?? null), [src, remove, start]);
+  const cut: Cut | Photo | null = useMemo(() => (src ? cutPhoto(src, remove, edge ?? undefined) : start ?? null), [src, remove, edge, start]);
   const m = MEASURE[cat], a = read(across, m.min, m.max), l = m.length && length.trim() ? read(length, m.lmin, m.lmax) : 0;
-  const load = async (f?: File) => { if (!f) return; try { setSrc(await fileToCanvas(f)); } catch { notify('That photo could not be opened. Try another one.'); } };
+  const load = async (f?: File) => { if (!f) return; try { const c = await fileToCanvas(f); setEdge(null); setSrc(c); } catch { notify('That photo could not be opened. Try another one.'); } };
+  const byAI = async () => { if (!src || asking) return; const mine = src; setAsking(true); await askOutline(mine, (o) => { if (live.current !== mine) return; setEdge(o.parts); setRemove(true); if (o.cat) setCat(o.cat); }); setAsking(false); };
   const save = async () => {
     setTried(true);
     if (!cut || a === null || l === null || busy) return;
@@ -58,7 +63,8 @@ function PhotoForm({ start, buyId, name: n0 = '', cat: c0 = 'top', onDone }: { s
       <input ref={take} type="file" accept="image/*" capture="environment" hidden aria-label="Take a photo of the piece" onChange={(e) => { void load(e.target.files?.[0]); e.target.value = ''; }} />
       <input ref={pick} type="file" accept="image/*" hidden aria-label="Photo of the piece" onChange={(e) => { void load(e.target.files?.[0]); e.target.value = ''; }} />
       {tried && !cut && <p className="err">Add a photo of the piece.</p>}
-      {src && <Switch label="Remove the background" hint={remove && cut && 'clean' in cut && !cut.clean ? 'The background is too close to the piece. Try a plainer surface.' : 'Turn this off if parts of the piece disappear.'} on={remove} onChange={setRemove} />}
+      {src && <Switch label="Remove the background" hint={remove && cut && 'clean' in cut && !cut.clean ? 'The background is too close to the piece. Try a plainer surface, or cut it out with AI.' : 'Turn this off if parts of the piece disappear.'} on={remove} onChange={setRemove} />}
+      {src && (edge ? <p className="muted">Cut out along the edge the AI found. <button type="button" className="link" onClick={() => setEdge(null)}>Undo AI cut</button></p> : <><button type="button" className="btn tint" disabled={asking} onClick={() => void byAI()}><Sparkles size={17} />{asking ? 'Finding the edge' : 'Cut out with AI (online)'}</button><p className="muted fine">For a piece on a hanger, a rack or a busy floor. This photo goes to Google with your own free key.</p></>)}
       <div><p className="lab">Type of piece</p><Chips label="Type of piece" value={cat} options={CATEGORIES.map((c) => ({ value: c, label: CATEGORY_LABEL[c] }))} onPick={setCat} /></div>
       <div className="two">
         <Field label={m.across} inputMode="decimal" value={across} onText={setAcross} placeholder={m.eg} error={a === null && (tried || across.trim()) ? `Enter ${m.min} to ${m.max}.` : undefined} />
