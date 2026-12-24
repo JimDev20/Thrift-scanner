@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { aiKey, identify, looksLikeKey, readAnswer, readOutline } from '../src/lib/ai';
+import { aiKey, identify, MODELS, WAIT, looksLikeKey, readAnswer, readOutline } from '../src/lib/ai';
 import { shapeOf } from '../src/lib/cutout';
 import { photoLinks, pickTitles, readCommons, readFree, searchFree } from '../src/lib/freephotos';
 const KEY = 'test-key-not-real-000000000000';
@@ -16,11 +16,21 @@ describe('AI request', () => {
   it('sends the key only in a header, only to Google', async () => { const f = mock(answer(good)); await identify('AAAA', KEY); const [u, i] = f.mock.calls[0]!; expect(new URL(u).host).toBe('generativelanguage.googleapis.com'); expect(u).not.toContain(KEY); expect(String(i.body)).not.toContain(KEY); expect((i.headers as Record<string, string>)['x-goog-api-key']).toBe(KEY); });
   it('tries a second model when the first is full or gone', async () => { const f = mock(answer({}, 404), answer(good)); expect((await identify('A', KEY)).brand).toBe('Carhartt'); expect(f).toHaveBeenCalledTimes(2); });
   it('explains each problem', async () => {
-    mock(answer({}, 429), answer({}, 429)); await expect(identify('A', KEY)).rejects.toThrow('limit');
+    mock(answer({}, 429), answer({}, 429), answer({}, 429)); await expect(identify('A', KEY)).rejects.toThrow('limit');
     const f = mock(answer({ error: { details: [{ reason: 'API_KEY_INVALID' }] } }, 400)); await expect(identify('A', KEY)).rejects.toThrow('key'); expect(f).toHaveBeenCalledTimes(1);
-    mock(answer({}, 503), answer({}, 503)); await expect(identify('A', KEY)).rejects.toThrow('busy');
+    mock(answer({}, 503), answer({}, 503), answer({}, 503)); await expect(identify('A', KEY)).rejects.toMatchObject({ problem: 'busy', code: 503 });
     mock(new TypeError('no network')); await expect(identify('A', KEY)).rejects.toThrow('offline');
     await expect(identify('A', '')).rejects.toThrow('key');
+  });
+  it('a slow model is dropped for the next one, and only then called slow', async () => {
+    vi.useFakeTimers(); const asked: string[] = []; let good2 = true;
+    vi.stubGlobal('fetch', (u: string, i: RequestInit) => { asked.push(u); return good2 && u.includes(MODELS[1]!) ? Promise.resolve(answer(good)) : new Promise((_, no) => i.signal!.addEventListener('abort', () => no(new Error('aborted')))); });
+    const a = identify('A', KEY); await vi.advanceTimersByTimeAsync(WAIT); expect((await a).brand).toBe('Carhartt'); expect(asked).toHaveLength(2);
+    good2 = false; const b = expect(identify('A', KEY)).rejects.toThrow('slow'); await vi.advanceTimersByTimeAsync(WAIT * 3); await b; vi.useRealTimers();
+  });
+  it('asks for a quick answer and can be cancelled', async () => {
+    const f = mock(answer(good)); await identify('A', KEY); expect(JSON.parse(String(f.mock.calls[0]![1].body)).generationConfig.thinkingConfig.thinkingLevel).toBe('low');
+    const c = new AbortController(); vi.stubGlobal('fetch', (_u: string, i: RequestInit) => new Promise((_, no) => i.signal!.addEventListener('abort', () => no(new Error('aborted'))))); const p = identify('A', KEY, c.signal); c.abort(); await expect(p).rejects.toThrow('stopped');
   });
   it('checks what was pasted', () => { expect(looksLikeKey(KEY)).toBe(true); for (const s of ['', 'short', 'my key is here and it is long enough', 'https://aistudio.google.com/apikey']) expect(looksLikeKey(s)).toBe(false); });
 });

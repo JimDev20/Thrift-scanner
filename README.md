@@ -32,7 +32,7 @@ The AI features use Google Gemini with **your own free key**. The app has no key
 
 1. Get a key at [Google AI Studio](https://aistudio.google.com/apikey).
 2. Paste it in **Settings > AI search key**.
-3. Tap **AI Search (online)** on the Scan screen to get the likely brand, piece, years and things to check. Or tap
+3. Point at a tag or piece and tap **AI Search (online)** once. It takes one photo, so you can lower your phone. You get the likely brand, piece, years and things to check. Or tap
    **Cut out with AI (online)** when adding a clothing photo, to remove a rack, hanger or busy floor.
 
 Answers are guesses, so check the tag before you pay. Google limits how many free searches you can make.

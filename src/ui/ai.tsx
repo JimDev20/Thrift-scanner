@@ -74,7 +74,7 @@ const shrink = (shot: HTMLCanvasElement) => {
   c.width = Math.max(1, Math.round(shot.width * k)); c.height = Math.max(1, Math.round(shot.height * k)); c.getContext('2d')?.drawImage(shot, 0, 0, c.width, c.height);
   return { c, photo: c.toDataURL('image/jpeg', 0.85) };
 };
-const explain = (e: unknown) => { const p = e instanceof AiError ? e.problem : 'busy'; notify(AI_HELP[p], p === 'key' ? { label: 'Fix key', run: () => openKey() } : undefined, 7000); };
+const explain = (e: unknown) => { const p = e instanceof AiError ? e.problem : 'busy', code = e instanceof AiError && e.code ? ` (code ${e.code})` : ''; notify(AI_HELP[p] + code, p === 'key' ? { label: 'Fix key', run: () => openKey() } : undefined, 7000); };
 /** Asks for the edge of the piece, so it can be cut out of a busy photo. The cutting itself happens on the phone. */
 export async function askOutline(shot: HTMLCanvasElement, done: (o: Outline) => void): Promise<void> {
   const key = aiKey.get();
@@ -85,13 +85,20 @@ export async function askOutline(shot: HTMLCanvasElement, done: (o: Outline) => 
   catch (e) { if (e instanceof AiError && e.problem === 'unclear') notify('The AI could not find the edge of this piece. Try a photo with one whole piece in it.', undefined, 7000); else explain(e); }
 }
 
-/** Sends one shrunken photo to Google with the user's key, then shows what came back. Asks for a key first if there is none. */
-export async function askAI(shot: HTMLCanvasElement, index: Index, o: Openers): Promise<void> {
-  const key = aiKey.get();
-  if (!key) return openKey(() => void askAI(shot, index, o));
+/** Sends one shrunken photo to Google with the user's key, then shows what came back. */
+export async function askAI(shot: HTMLCanvasElement, index: Index, o: Openers, stop: AbortSignal, here: () => boolean): Promise<void> {
   if (!navigator.onLine) return notify(AI_HELP.offline);
   const { c, photo } = shrink(shot);
-  notify('Asking the AI about your photo');
-  try { const f = await identify(photo.slice(photo.indexOf(',') + 1), key); openSheet('AI Search Result', <Result f={f} photo={photo} shot={c} index={index} {...o} />, true); }
-  catch (e) { explain(e); }
+  try {
+    const f = await identify(photo.slice(photo.indexOf(',') + 1), aiKey.get(), stop);
+    const show = () => openSheet('AI Search Result', <Result f={f} photo={photo} shot={c} index={index} {...o} />, true);
+    // Never cover another screen the user moved to while waiting.
+    if (here()) show(); else notify('Your AI answer is ready', { label: 'Show', run: show }, 20_000);
+  } catch (e) { explain(e); }
+}
+/** Counts the wait, so a slow answer does not look frozen. */
+export function Waiting() {
+  const [s, setS] = useState(0);
+  useEffect(() => { const t = setInterval(() => setS((n) => n + 1), 1000); return () => clearInterval(t); }, []);
+  return <div className="ai-wait"><b role="status">Photo taken. You can lower your phone.</b><span><Sparkles size={16} />Asking the AI <i className="num">{s} s</i></span></div>;
 }
