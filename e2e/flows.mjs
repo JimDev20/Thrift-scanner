@@ -19,8 +19,8 @@ const buy = async (q, brand, paid, cat) => {
 if (process.argv[2] !== 'fit') {
 await page.goto((await import('./lib.mjs')).URL_);
 await btn('Continue').click(); await btn('Back').click(); await btn('Continue').click(); await btn('Girl').click(); await btn('More height').click();
-await btn('Save and start scanning').click();
-check('onboarding ends on Scan', await page.locator('.scan-act').isVisible());
+await btn('Save & Enter Aisle Scanner').click();
+check('onboarding ends on Scan', await page.locator('.scan-act').waitFor().then(() => true, () => false));
 await daily(); check('empty day explains itself', await seen('No finds yet today')); await page.keyboard.press('Escape'); await settle();
 
 await buy('levi', 'Levi’s'.replace('’', "'"), 'abc'); check('bad price is refused', await seen('Enter a number, like 150.'));
@@ -37,9 +37,9 @@ await buy('uniqlo', 'Uniqlo', '80'); check('next buy joins by itself', await see
 await btn('Change').click(); await top().getByRole('button', { name: 'Quick add shop' }).click();
 await top().getByLabel('Shop name').fill('Stall B'); await top().getByRole('button', { name: 'Add shop' }).click(); check('Change moves only that buy', await seen('Saved to Stall B'));
 await settle(); await tab(page, 'Rarity Rankings');
-await page.getByText(/2\s+items/).waitFor().catch(() => {}); const stats = await page.locator('.three').innerText();
-check('double tap saved one piece each', /2\s+items/.test(stats), stats); check('top and bottom make one outfit', /1\s+complete/.test(stats), stats); check('spending adds up', stats.includes('₱330'), stats);
-await tab(page, 'Analytics & Map'); check('timeline has both shops', (await page.locator('.g-row').count()) === 2); check('matrix lists shops', (await page.locator('.matrix tbody tr').count()) === 2); check('early signal is labelled', await seen('Early signal, 2 visits') || await seen('Your best day appears'));
+await page.getByText(/2\s+items/i).waitFor().catch(() => {}); const stats = await page.locator('.three').innerText();
+check('double tap saved one piece each', /2\s+items/i.test(stats), stats); check('top and bottom make one outfit', /1\s+complete/i.test(stats), stats); check('spending adds up', stats.includes('₱330'), stats);
+await tab(page, 'Analytics & Map'); await page.locator('.g-row').first().waitFor().catch(() => {}); check('timeline has both shops', (await page.locator('.g-row').count()) === 2); check('matrix lists shops', (await page.locator('.matrix tbody tr').count()) === 2); check('early signal is labelled', await seen('Early signal, 2 visits') || await seen('Your best day appears'));
 
 // Leave the shop: the next buy must find Kamuning by GPS
 await tab(page, 'Scan'); await btn('Leave').click(); await buy('carhartt', 'Carhartt', '500'); check('GPS attaches the near shop', await seen('Saved to Kamuning Hub'));
@@ -47,7 +47,7 @@ await settle(); await tab(page, 'Scan'); await btn('Leave').click(); await ctx.s
 await buy('nike', 'Nike', '120'); check('far away asks', await seen('No saved shop is near you'));
 await btn('Save as pending pin').click(); check('pending pin works', await seen('Shop is pending'));
 await settle(); await daily(); check('pending buy still counts', (await pieces()) === '4', await pieces()); await page.keyboard.press('Escape'); await settle();
-await btn('1 find needs a shop').click(); await top().getByLabel('Shop for Nike').selectOption({ label: 'Stall B' }); await btn('Attach shop').click(); check('pending pin attaches', await seen('1 piece attached')); check('queue is empty', await seen('Nothing is pending'));
+await btn('1 find needs a shop').click(); await top().getByLabel('Shop for Nike').selectOption({ label: 'Stall B' }); await btn('Pin to Stall B').click(); check('pending pin attaches', await seen('1 piece attached')); check('queue is empty', await seen('Nothing is pending'));
 await page.keyboard.press('Escape'); await settle(); check('pending banner is gone', !(await page.getByText('needs a shop').count())); await daily();
 
 // Edit, delete, undo
@@ -60,6 +60,8 @@ check('delete removes it', (await pieces()) === '3'); await btn('Undo').click();
 // Outfit builder
 await btn('Build').click(); check('needs two pieces', await btn('Pick at least 2 pieces').isDisabled());
 await top().getByLabel('Outfit name').fill('Friday'); for (const i of [0, 1]) await top().getByRole('checkbox').nth(i).check(); await btn('Save outfit').click(); await settle(); check('saved outfit shows', await seen('Friday'));
+await page.getByRole('button', { name: /Friday.*Tap to try on/ }).click(); await page.locator('.avatar').waitFor(); check('tapping an outfit opens it in the fitting room', (await page.locator('.tryl li').count()) === 2 && (await seen('Friday')));
+await btn('Take off').click(); check('take off returns to outfit ideas', (await page.locator('.looks button').count()) >= 2); await daily();
 
 // Back button and history
 await page.keyboard.press('Escape'); await settle(); await page.locator('.rank').first().click(); await settle(); await page.goBack(); await settle();
@@ -80,14 +82,14 @@ await daily(); const today = await pieces(); await btn('Build').click(); await t
 const had = await page.evaluate(async () => { const db = await new Promise((ok) => { const r = indexedDB.open('ukay-scout'); r.onsuccess = () => ok(r.result); }); const n = (s) => new Promise((ok) => { const r = db.transaction(s).objectStore(s).count(); r.onsuccess = () => ok(r.result); }); const o = { buys: await n('buys'), stores: await n('stores') }; db.close(); return o; });
 // Map and fitting room
 await tab(page, 'Analytics & Map'); await btn('Map', { exact: true }).click(); await page.locator('.pin').last().click(); check('map pin opens the shop', await seen('I am here now')); await btn('I am here now').click(); await seen('You are at'); await settle();
-await tab(page, 'Fitting Room'); await btn('Add your first piece').click(); await btn('Save and try on').click(); check('photo is asked for', await seen('Add a photo of the piece.'));
+await tab(page, 'Fitting Room'); await btn('My Pieces').click(); await btn('Add your first piece').click(); await btn('Save and try on').click(); check('photo is asked for', await seen('Add a photo of the piece.'));
 await page.getByLabel('Photo of the piece', { exact: true }).setInputFiles({ name: 't.png', mimeType: 'image/png', buffer: await teePhoto(b) }); await top().locator('.shot img').waitFor();
 await top().getByLabel('Armpit to armpit (cm)').fill('54'); await top().getByLabel('Collar to hem (cm)').fill('70'); await top().getByLabel('Name (optional)').fill('Blue tee'); await btn('Save and try on').click(); await seen('Ready in the fitting room'); await settle();
 const im = () => page.locator('.avatar image').evaluate((e) => ['x', 'y', 'width', 'height'].map((k) => Number(e.getAttribute(k))));
 const [x1, , w1, h1] = await im(); check('photo is cut out and to scale', Math.abs(h1 - 70) < 0.2 && Math.abs(w1 * (200 / 300) - 54 * 2 * 0.356) < 1.5 && Math.abs(x1 + w1 / 2 - 60) < 1.5, [x1, w1, h1]); const v1 = await page.locator('.fitres b').innerText();
 await page.locator('.specs').getByRole('button', { name: 'Edit body' }).click(); await top().getByLabel('Chest in cm').fill('999'); await page.keyboard.press('Enter'); await settle(); check('measurements are limited', (await top().getByLabel('Chest in cm').inputValue()) === '150'); await btn('Done').click(); await settle();
 check('verdict follows the body', (await page.locator('.fitres b').innerText()) === 'Too small' && v1 !== 'Too small', v1); await btn('Blue tee', { exact: true }).click(); check('a piece can be taken off', (await page.locator('.avatar image').count()) === 0);
-await btn('Outfit ideas').click(); for (const s of ['Hot and dry', 'Rainy', 'Cool amihan', 'Cold trip']) { await btn(s).click(); check(`looks for ${s}`, (await page.locator('.looks button').count()) >= 2); }
+await btn('Outfit Ideas').click(); for (const s of ['Hot and dry', 'Rainy', 'Cool amihan', 'Cold trip']) { await btn(s).click(); check(`looks for ${s}`, (await page.locator('.looks button').count()) >= 2); }
 await btn('Check a fit').click(); await page.getByLabel('Armpit to armpit laid flat (cm)').fill('80'); check('fit gives a verdict', (await page.locator('.fitres b').innerText()).length > 2); await page.getByLabel('Armpit to armpit laid flat (cm)').fill('5'); check('silly size explained', await seen('Enter centimetres between'));
 await tab(page, 'Manual'); await page.getByLabel('Search the manual').fill('pending'); check('manual search works', (await page.locator('.topic').count()) >= 1 && (await page.locator('.topic').count()) < 6);
 

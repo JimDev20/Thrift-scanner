@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { LocateFixed, Maximize, Minus, Plus } from 'lucide-react';
+import { Info, LocateFixed, Maximize, Minus, Plus } from 'lucide-react';
 import { project } from '../lib/stores';
 import { plural } from '../lib/format';
 import type { StoreRow } from '../lib/metrics';
@@ -7,7 +7,25 @@ import { getFix } from '../lib/platform';
 import { notify } from './nav';
 
 interface View { x: number; y: number; k: number } // centre in metres, pixels per metre
-const MINK = 0.00001, MAXK = 8;
+const MINK = 0.00001, MAXK = 8, M = 111320;
+const KEY = 'streets';
+const wanted = () => { try { return localStorage.getItem(KEY) === '1'; } catch { return false; } };
+
+/** OpenStreetMap tiles under the pins. Off until the user asks, because tiles show the server which area is open. */
+function Streets({ lat0, lng0, v, w, h }: { lat0: number; lng0: number; v: View; w: number; h: number }) {
+  const cos = Math.cos((lat0 * Math.PI) / 180), z = Math.max(3, Math.min(19, Math.round(Math.log2(156543 * cos * v.k)))), n = 2 ** z;
+  const lng = (x: number) => lng0 + x / (M * cos), lat = (y: number) => lat0 - y / M;
+  const tx = (g: number) => ((g + 180) / 360) * n, ty = (a: number) => { const r = (Math.max(-85, Math.min(85, a)) * Math.PI) / 180; return ((1 - Math.asinh(Math.tan(r)) / Math.PI) / 2) * n; };
+  const px = (t: number) => ((t / n) * 360 - 180 - lng0) * M * cos, py = (t: number) => (lat0 - (Math.atan(Math.sinh(Math.PI * (1 - (2 * t) / n))) * 180) / Math.PI) * M;
+  const x0 = Math.floor(tx(lng(v.x - w / 2 / v.k))), x1 = Math.floor(tx(lng(v.x + w / 2 / v.k))), y0 = Math.max(0, Math.floor(ty(lat(v.y - h / 2 / v.k)))), y1 = Math.min(n - 1, Math.floor(ty(lat(v.y + h / 2 / v.k))));
+  if ((x1 - x0 + 1) * (y1 - y0 + 1) > 40) return null;
+  const out = [];
+  for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
+    const l = (px(x) - v.x) * v.k + w / 2, r = (px(x + 1) - v.x) * v.k + w / 2, t = (py(y) - v.y) * v.k + h / 2, b = (py(y + 1) - v.y) * v.k + h / 2;
+    out.push(<image key={`${z}/${x}/${y}`} href={`https://tile.openstreetmap.org/${z}/${((x % n) + n) % n}/${y}.png`} x={l} y={t} width={r - l + 0.6} height={b - t + 0.6} preserveAspectRatio="none" />);
+  }
+  return <g className="streets">{out}</g>;
+}
 
 /** Your pins at true distances with no street tiles, so it works with no signal. */
 export function PinMap({ rows, selected, onOpen }: { rows: StoreRow[]; selected: string | null; onOpen: (r: StoreRow) => void }) {
@@ -16,6 +34,9 @@ export function PinMap({ rows, selected, onOpen }: { rows: StoreRow[]; selected:
   const [view, setView] = useState<View | null>(null);
   const [me, setMe] = useState<{ lat: number; lng: number } | null>(null);
   const [finding, setFinding] = useState(false);
+  const [streets, setStreets] = useState(wanted);
+  const flip = () => { const on = !streets; setStreets(on); try { localStorage.setItem(KEY, on ? '1' : '0'); } catch { /* private window */ } if (on && !navigator.onLine) notify('Streets appear when you are online. Your pins work without them.'); };
+  const mid = useMemo(() => { const p = rows.filter((r) => r.store.lat !== null); return { lat0: p.reduce((t, r) => t + r.store.lat!, 0) / p.length, lng0: p.reduce((t, r) => t + r.store.lng!, 0) / p.length }; }, [rows]);
   const ptr = useRef(new Map<number, { x: number; y: number }>());
   const moved = useRef(0);
   const byId = useMemo(() => new Map(rows.map((r) => [r.store.id, r])), [rows]);
@@ -79,9 +100,9 @@ export function PinMap({ rows, selected, onOpen }: { rows: StoreRow[]; selected:
   const taken: [number, number, number, number][] = [];
   const order = new Map(rows.map((r, i) => [r.store.id, i]));
   const drawn = [...pins].sort((a, b) => order.get(a.store.id)! - order.get(b.store.id)!).map((p) => {
-    const name = p.store.name.length > 18 ? p.store.name.slice(0, 17) + '…' : p.store.name;
-    const x = sx(p.x), y = sy(p.y), r = byId.get(p.store.id)!, note = r.rareOutfits ? `#${order.get(p.store.id)! + 1} ${r.heat === 3 ? 'Most rare' : 'Good finds'} • ${r.rareOutfits}` : '';
-    const w = Math.max(name.length * 7.6, note.length * 6.6 + 14) + 6, top = y + (r.heat === 3 ? 30 : 24), b: [number, number, number, number] = [x - w / 2, top, x + w / 2, top + (note ? 42 : 20)];
+    const name = (p.store.name.length > 18 ? p.store.name.slice(0, 17) + '…' : p.store.name).toUpperCase();
+    const x = sx(p.x), y = sy(p.y), r = byId.get(p.store.id)!, note = r.rareOutfits ? `${r.heat === 3 ? `★ #${order.get(p.store.id)! + 1} MOST RARE` : `#${order.get(p.store.id)! + 1} ${r.heat === 2 ? 'HIGH YIELD' : 'GOOD FINDS'}`} (${r.rareOutfits})` : '';
+    const w = Math.max(name.length * 7.9, note.length * 6.6 + 14) + 6, top = y + (r.heat === 3 ? 30 : 24), b: [number, number, number, number] = [x - w / 2, top, x + w / 2, top + (note ? 42 : 20)];
     const show = !taken.some((t) => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1]);
     if (show) taken.push(b);
     return { r, x, y, name, note, show, off: top - y };
@@ -90,7 +111,8 @@ export function PinMap({ rows, selected, onOpen }: { rows: StoreRow[]; selected:
     <div className="map" ref={box} onPointerDown={(e) => { moved.current = 0; ptr.current.set(e.pointerId, { x: e.clientX, y: e.clientY }); }}
       onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={up}>
       {size.w > 0 && <svg width={size.w} height={size.h} role="group" aria-label="Map of your pinned shops">
-        {[1, 2, 3, 4].map((i) => <circle key={i} className="ring" cx={size.w / 2} cy={size.h / 2} r={bar * v.k * i} />)}
+        {streets && <Streets {...mid} v={v} w={size.w} h={size.h} />}
+        {!streets && [1, 2, 3, 4].map((i) => <circle key={i} className="ring" cx={size.w / 2} cy={size.h / 2} r={bar * v.k * i} />)}
         {mePos && <g className="me"><circle cx={sx(mePos.x)} cy={sy(mePos.y)} r={16} /><circle cx={sx(mePos.x)} cy={sy(mePos.y)} r={6} /></g>}
         {[...drawn].reverse().map(({ r, x, y, name, note, show, off }) => (
           <g key={r.store.id} className={`pin h${r.heat} ${r.store.id === selected ? 'sel' : ''}`} role="button" tabIndex={0} transform={`translate(${x} ${y})`}
@@ -102,9 +124,11 @@ export function PinMap({ rows, selected, onOpen }: { rows: StoreRow[]; selected:
             {show && <><text className="nm" dy={off + 12}>{name}</text>{note && <><rect className="nb" x={-(note.length * 6.6 + 14) / 2} y={off + 19} width={note.length * 6.6 + 14} height={20} rx={5} /><text className="nt" dy={off + 33}>{note}</text></>}</>}
           </g>))}
       </svg>}
+      <button className="map-info" aria-pressed={streets} onClick={flip}><Info size={15} /><span>{streets ? 'Hide streets. Your pins stay offline.' : 'Show streets (needs internet)'}</span></button>
       <div className="map-ctl"><button aria-label="Zoom in" onClick={() => zoom(1.6)}><Plus size={20} /></button><button aria-label="Zoom out" onClick={() => zoom(1 / 1.6)}><Minus size={20} /></button>
         <button aria-label="Show all pins" onClick={() => setView(null)}><Maximize size={18} /></button><button aria-label="Show where I am" disabled={finding} onClick={() => void locate()}><LocateFixed size={18} /></button></div>
       <div className="scale num"><i style={{ width: bar * v.k }} />{bar >= 1000 ? `${bar / 1000} km` : `${bar} m`}<span>North is up</span></div>
+      {streets && <a className="osm src" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a>}
     </div>
   );
 }

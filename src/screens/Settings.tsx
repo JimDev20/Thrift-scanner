@@ -55,7 +55,7 @@ export function Settings() {
             <input ref={file} type="file" accept=".json,application/json" hidden aria-label="Backup file" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void doImport(f); }} />
             <button className="btn quiet bad" onClick={() => openSheet('Delete all data?', <ConfirmWipe />)}><Trash2 size={18} />Delete all data</button></div></Section>
       </div>
-      <p className="muted fine">ThriftScan Offline 1.1. Brand names belong to their owners. This app is not connected to them.</p>
+      <p className="muted fine">ThriftScan Offline 1.1. Brand names belong to their owners. This app is not connected to them. It holds no brand photos or logos; clothes and labels are drawings. <a className="src" href="licenses.txt" target="_blank" rel="noopener">Open-source licences</a></p>
     </Page>
   );
 }

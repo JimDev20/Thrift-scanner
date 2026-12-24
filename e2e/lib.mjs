@@ -18,6 +18,7 @@ export async function open(b, o = {}) {
 }
 export const skip = async (page) => { await page.goto(URL_); await page.getByRole('button', { name: 'Skip setup' }).click(); await page.getByRole('navigation').waitFor(); };
 export const tab = async (page, n) => {
+  await page.getByRole('navigation', { name: 'Main' }).waitFor();
   const nav = page.getByRole('navigation').getByRole('button', { name: n, exact: true });
   if (await nav.isVisible()) await nav.click(); else { await page.getByRole('navigation').getByRole('button', { name: 'Manual' }).click(); await page.locator('button.tools').click(); }
 };

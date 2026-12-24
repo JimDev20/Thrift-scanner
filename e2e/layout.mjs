@@ -26,15 +26,15 @@ await Promise.all((GROUPS[process.argv[2]] ?? Object.values(GROUPS).flat()).map(
     });
     check(`${name} ${where}`, !bad.length, bad);
   };
-  await audit('onboard1'); await page.getByText('Continue').click(); await audit('onboard2'); await page.getByText('Save and start scanning').click(); await page.getByRole('navigation').waitFor();
+  await audit('onboard1'); await page.getByText('Continue').click(); await audit('onboard2'); await page.getByText('Save & Enter Aisle Scanner').click(); await page.getByRole('navigation').waitFor();
   await seed(page); await page.reload(); await page.getByRole('navigation').waitFor();
   const shut = async () => { await page.keyboard.press('Escape'); await page.waitForTimeout(260); };
   await audit('scan'); await page.getByRole('button', { name: 'Change', exact: true }).or(page.locator('.scan-act .shopline button').first()).first().click(); await audit('picker'); await shut();
   await tab(page, 'Rarity Rankings'); await audit('rankings'); await page.getByLabel('Search brands').fill('carhartt'); await page.waitForTimeout(400); await page.locator('.rank', { hasText: 'Carhartt' }).first().click(); await audit('reference'); await shut();
   await page.locator('button.tally').click(); await audit('daily'); await page.locator('.sheet-wrap .pc').first().click(); await audit('edit-sheet'); await shut(); await shut();
-  await page.getByText('need a shop').first().click(); await audit('pending'); await shut();
+  await page.locator('.warn.tap').first().click(); await audit('pending'); await shut();
   await tab(page, 'Analytics & Map'); await audit('analytics'); await page.locator('#a-days').scrollIntoViewIfNeeded(); await audit('days'); await page.getByRole('button', { name: 'Map', exact: true }).click(); await audit('map'); await page.locator('.pin').last().click({ force: true }); await audit('map-shop'); await page.getByRole('button', { name: 'Add shop' }).click(); await audit('shop-form'); await shut();
-  await tab(page, 'Fitting Room'); await audit('fit-empty'); await page.getByRole('button', { name: 'Add your first piece' }).click(); await page.getByLabel('Photo of the piece', { exact: true }).setInputFiles({ name: 't.png', mimeType: 'image/png', buffer: tee }); await page.locator('.shot img').waitFor(); await audit('photo-form');
+  await tab(page, 'Fitting Room'); await audit('fit-empty'); await page.getByRole('button', { name: 'My Pieces' }).click(); await page.getByRole('button', { name: 'Add your first piece' }).click(); await page.getByLabel('Photo of the piece', { exact: true }).setInputFiles({ name: 't.png', mimeType: 'image/png', buffer: tee }); await page.locator('.shot img').waitFor(); await audit('photo-form');
   await page.getByLabel('Armpit to armpit (cm)').fill('54'); await page.getByRole('button', { name: 'Save and try on' }).click(); await page.locator('.avatar image').waitFor(); await audit('fit-photo'); await page.getByRole('button', { name: 'Outfit ideas' }).click(); await audit('fit-ideas'); await page.getByRole('button', { name: 'Edit body' }).click(); await audit('body'); await shut();
   await tab(page, 'Manual'); await audit('manual'); await tab(page, 'Settings'); await audit('settings');
   check(`${name} no errors`, !errors.length, errors); await ctx.close();
