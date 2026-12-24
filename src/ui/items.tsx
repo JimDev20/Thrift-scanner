@@ -1,77 +1,109 @@
 import { useState } from 'react';
-import { ChevronRight, Plus, Search, ShieldCheck, Trash2 } from 'lucide-react';
+import { Check, ChevronRight, CircleDollarSign, Clock, ExternalLink, Pencil, Plus, Search, ShieldCheck, Star, Trash2, TriangleAlert } from 'lucide-react';
 import { useBrands, useData } from '../lib/hooks';
 import { db, deleteBuy, moveBuy } from '../lib/db';
 import { uid } from '../lib/id';
-import { num, peso, pesoRange, clock } from '../lib/format';
+import { num, peso, clock, resale } from '../lib/format';
 import { searchBrands, type Match, type TagFacts } from '../lib/match';
 import { baseEdition, byRarity, topEdition } from '../lib/rank';
-import { CATEGORIES, CATEGORY_LABEL, SCENES, TIERS, TIER_LABEL, type Brand, type Buy, type Category, type Scene, type Tier } from '../lib/types';
+import { CATEGORIES, CATEGORY_LABEL, SCENES, TIERS, TIER_LABEL, type Brand, type Buy, type Category, type Edition, type Scene, type Tier } from '../lib/types';
 import { closeAll, closeSheet, notify, openSheet } from './nav';
-import { Chips, Field, Pick, TierTag } from './bits';
+import { Card, Chips, Field, Pick, TierTag } from './bits';
+import { Garment } from './Garment';
+import { PhotoButton } from './photos';
 import { StorePicker, sureBuy } from './shops';
 
 const cats = CATEGORIES.map((c) => ({ value: c, label: CATEGORY_LABEL[c] }));
 const tiers = TIERS.map((t) => ({ value: t, label: TIER_LABEL[t] }));
 const usualPiece = (b: Brand): Category =>
   b.scene === 'Denim' && b.cats.includes('bottom') ? 'bottom' : b.scene === 'Footwear' ? 'footwear' : b.cats.includes('top') ? 'top' : b.cats[0] ?? 'top';
+/** The edition name says more than the brand: "Detroit jacket" is a jacket. */
+const pieceOf = (b: Brand, e: Edition): Category => {
+  const n = e.name.toLowerCase(), first = ([
+    ['outer', /jacket|coat|parka|puffer|shell|windbreaker|trucker|down\b|trialmaster|bedale|perfecto|ma-1|m-65|nuptse|trench/], ['footwear', /boot|shoe|1460|chuck|sneaker|runner|loafer|wallabee|old skool|clifton|speedcross|xt-6/],
+    ['bottom', /jeans|501|505|denim|trouser|pants|shorts|overalls|874|cargo/], ['accessory', /\bbag|cap\b|wallet|pouch|small leather|tote/], ['top', /tee|shirt|polo|knit|sweat|hoodie|fleece|jersey|flannel|print/],
+  ] as [Category, RegExp][]).map(([c, r]) => [c, n.search(r)] as const).filter(([c, i]) => i >= 0 && b.cats.includes(c)).sort((x, y) => x[1] - y[1])[0];
+  return first?.[0] ?? usualPiece(b);
+};
 const badMoney = (s: string) => (s.trim() && (num(s) === null || num(s)! > 1e7) ? 'Enter a number, like 150.' : undefined);
 
 const RawText = ({ raw }: { raw: string }) => (
   <details className="raw"><summary>Show the text read from the tag</summary><pre>{raw || 'Nothing readable.'}</pre></details>
 );
 
-export function BrandSheet({ brand, editionId, facts, others = [], raw, unsure }: {
-  brand: Brand; editionId?: string; facts?: TagFacts; others?: Match[]; raw?: string; unsure?: boolean;
-}) {
-  const editions = [...brand.editions].sort(byRarity);
-  const [ed, setEd] = useState(editionId ?? baseEdition(brand).id);
-  const [cat, setCat] = useState<Category>(usualPiece(brand));
-  const [paid, setPaid] = useState('');
-  const [size, setSize] = useState(facts?.size ?? '');
+export interface Draft { brand: Brand; editionId: string; cat: Category; paid: string; size: string; note: string }
+export const draftFor = (brand: Brand, editionId?: string, facts?: TagFacts): Draft => ({ brand, editionId: editionId ?? baseEdition(brand).id, cat: pieceOf(brand, brand.editions.find((e) => e.id === editionId) ?? baseEdition(brand)), paid: '', size: facts?.size ?? '', note: '' });
+export const editionOf = (d: Draft): Edition => d.brand.editions.find((e) => e.id === d.editionId) ?? baseEdition(d.brand);
+export const priceError = (d: Draft) => badMoney(d.paid);
+/** Saves a draft through the Sure Buy flow. True when it was stored. */
+export async function buyDraft(d: Draft): Promise<boolean> {
+  if (badMoney(d.paid)) return false;
+  const e = editionOf(d);
+  try {
+    await sureBuy({ brandId: d.brand.id, brandName: d.brand.name, edition: e.name, tier: e.tier, category: d.cat, paid: num(d.paid) ?? 0, low: e.low, high: e.high, size: d.size.trim(), note: d.note.trim() });
+    return true;
+  } catch { notify('That did not save. Check your phone storage, then try again.'); return false; }
+}
+
+/** How often this kind of piece is copied. Read from our own notes, so it is a caution and not a verdict. */
+function risk(b: Brand, tier: Tier): { level: 'High' | 'Medium' | 'Low'; text: string } {
+  if (/heavily faked/i.test(b.legit)) return { level: 'High', text: 'This label is copied a lot. Check every point above, and compare with photos of a real one before you pay.' };
+  if (b.scene === 'Designer' || tier === 'MYTHIC') return { level: 'Medium', text: 'High prices attract copies. Look for more than one matching clue.' };
+  return { level: 'Low', text: 'Rarely worth copying at this price. Check the condition instead.' };
+}
+/** Real sales move daily, so the app links to them instead of pretending to know. */
+const live = (b: Brand, e: Edition): [string, string][] => {
+  const q = encodeURIComponent(`${b.name} ${b.listed ? 'clothing' : e.name.split(/,| or /)[0]}`);
+  return [['Sold items on eBay', `https://www.ebay.com/sch/i.html?_nkw=${q}&LH_Sold=1&LH_Complete=1`], ['Listings on Carousell PH', `https://www.carousell.ph/search/${q}`], ['Photos to compare', `https://www.google.com/search?udm=2&q=${q}%20tag`]];
+};
+const CHECKS: [string, string][] = [
+  ['Tag', 'Woven or cleanly printed, sewn on straight, with no loose glue.'],
+  ['Labels agree', 'The neck tag, care label and country should all fit the same years.'],
+  ['Hardware', 'Zips, buttons and rivets feel solid and match each other.'],
+  ['Wear', 'The tag should look about as old as the rest of the piece.'],
+];
+
+function Reference({ start, facts, others = [], raw, unsure, onChange, onSaved }: { start: Draft; facts?: TagFacts; others?: Match[]; raw?: string; unsure?: boolean; onChange?: (d: Draft) => void; onSaved?: () => void }) {
+  const [d, setD] = useState(start);
   const [busy, setBusy] = useState(false);
-  const e = editions.find((x) => x.id === ed) ?? editions[0]!;
-  const p = num(paid);
-  const buy = async () => {
-    if (busy || badMoney(paid)) return;
-    setBusy(true);
-    try {
-      await sureBuy({ brandId: brand.id, brandName: brand.name, edition: e.name, tier: e.tier, category: cat, paid: p ?? 0, low: e.low, high: e.high, size: size.trim(), note: '' });
-    } catch { setBusy(false); notify('That did not save. Check your phone storage, then try again.'); }
-  };
+  const { brand } = d, e = editionOf(d), p = num(d.paid), r = risk(brand, e.tier);
+  const set = (x: Partial<Draft>) => { const n = { ...d, ...x }; setD(n); onChange?.(n); };
   const seen = facts && [facts.size && `Size ${facts.size}`, facts.fabric, facts.madeIn && `Made in ${facts.madeIn}`].filter(Boolean);
+  const buy = async () => { if (busy) return; setBusy(true); if (await buyDraft(d)) onSaved?.(); else setBusy(false); };
   return (
-    <div className="stack">
-      <div className="verdict">
-        <div className="row between"><TierTag tier={e.tier} /><span className="muted">{[brand.country, brand.scene].filter(Boolean).join(' · ')}</span></div>
-        <p className="price">{pesoRange(e.low, e.high)}</p>
-        <p className="muted">Estimated resale{p !== null && p > 0 && !badMoney(paid) ? `. At ${peso(p)} you ${e.low >= p ? `could clear at least ${peso(e.low - p)}` : e.high > p ? 'only gain near the top of the range' : 'would likely lose money'}.` : ', good used condition'}</p>
-      </div>
-      {unsure && <p className="note">Close match, not exact. Check the spelling on the tag.</p>}
-      {seen && seen.length > 0 && <p className="facts">{seen.map((s) => <span key={s as string}>{s}</span>)}</p>}
-      <fieldset className="eds"><legend>Which edition is it?</legend>
-        {editions.map((x) => (
-          <label key={x.id} className="ed"><input type="radio" name="edition" checked={x.id === e.id} onChange={() => setEd(x.id)} />
-            <span className="grow"><b>{x.name}</b><small>{x.clue}</small></span><TierTag tier={x.tier} /></label>
-        ))}
-      </fieldset>
-      {brand.legit && <p className="legit"><ShieldCheck size={20} /><span>{brand.legit}</span></p>}
-      <div><p className="lab">Type of piece</p><Chips label="Type of piece" value={cat} options={cats} onPick={setCat} /></div>
-      <div className="two">
-        <Field label="Price paid (₱)" inputMode="decimal" value={paid} onText={setPaid} placeholder="0" error={badMoney(paid)} />
-        <Field label="Size" value={size} onText={setSize} maxLength={20} placeholder="L, 32, EU 42" />
-      </div>
-      <div className="sticky-act"><button className="btn main big" disabled={busy} onClick={() => void buy()}>Sure Buy</button></div>
-      {others.length > 0 && <div><p className="lab">Not {brand.name}?</p><ul className="list">{others.map((m) => (
-        <li key={m.brand.id}><button className="item" onClick={() => openBrand(m.brand, { editionId: m.edition.id, ...(facts ? { facts } : {}) })}><span className="grow"><b>{m.brand.name}</b><small>{m.edition.name}</small></span><ChevronRight size={18} /></button></li>))}</ul></div>}
-      {raw !== undefined && <button className="btn quiet" onClick={() => openSearch()}><Search size={18} />Search by name instead</button>}
-      {raw !== undefined && <RawText raw={raw} />}
-      {brand.custom && <button className="btn quiet bad" onClick={() => void db.brands.delete(brand.id).then(() => closeSheet(() => notify(`${brand.name} removed from your brands`, { label: 'Undo', run: () => void db.brands.put(brand) })))}><Trash2 size={18} />Remove this brand</button>}
+    <div className="stack ref">
+      <section className="card gold hero"><span className="thumb"><Garment cat={d.cat} /></span><div className="grow"><h3 className="caps">{brand.name} ({e.name})</h3>{brand.listed ? <span className="tag t-common">Not rated yet</span> : <TierTag tier={e.tier} full />}
+        <p className="muted">{[brand.scene, brand.country, brand.since && `Founded ${brand.since}`].filter(Boolean).join(' • ')}{brand.wd && <> (<a className="src" href={`https://www.wikidata.org/wiki/${brand.wd}`} target="_blank" rel="noopener noreferrer">source</a>)</>}</p><p>Est. resale: <b className="num">{resale(e)}</b></p></div></section>
+      {unsure && <p className="warn"><TriangleAlert size={18} />Close match, not exact. Check the spelling on the tag.</p>}
+      <div className="grid2"><div className="stack">
+        <Card icon={<Clock size={20} />} title="Era and tag identifier">
+          {seen && seen.length > 0 && <p className="facts">{seen.map((s) => <span key={s as string}>{s}</span>)}</p>}
+          <fieldset className="eds"><legend>Which edition is it?</legend>{[...brand.editions].sort(byRarity).map((x) => (
+            <label key={x.id} className="ed"><input type="radio" name="edition" checked={x.id === e.id} onChange={() => set({ editionId: x.id, cat: pieceOf(brand, x) })} /><span className="grow"><b>{x.name}</b><small>{x.clue}</small>{x.years && <small className="yrs">Made {x.years}{x.src && <> (<a className="src" href={x.src} target="_blank" rel="noopener noreferrer">source</a>)</>}</small>}</span>{!brand.listed && <TierTag tier={x.tier} />}</label>))}</fieldset>
+        </Card>
+        <Card icon={<ShieldCheck size={20} />} title="Legit check"><ul className="checks">{brand.legit && <li><Check size={18} /><span><b>{brand.name}:</b> {brand.legit}</span></li>}{CHECKS.map(([a, b]) => <li key={a}><Check size={18} /><span><b>{a}:</b> {b}</span></li>)}</ul></Card>
+      </div><div className="stack">
+        <Card icon={<CircleDollarSign size={20} />} title="Price guidance">
+          {e.high > 0 ? <><p>Good stall price: <b className="gold-t num">up to {peso(e.low / 3)}</b></p><p>Resale range: <b className="gold-t num">{resale(e)}</b></p>
+          <p className="muted">{p !== null && p > 0 && !badMoney(d.paid) ? `At ${peso(p)} you ${e.low >= p ? `could clear at least ${peso(e.low - p)}` : e.high > p ? 'only gain near the top of the range' : 'would likely lose money'}.` : 'Our rough estimate for good used condition. The stall price is a third of the low resale.'}</p></> : <p className="muted">We have no price for this brand yet. Check recent sales below, then add your own price when you save it.</p>}
+          <p className="lab">Check today's prices and photos online</p><div className="stack tight">{live(brand, e).map(([t, u]) => <a key={t} className="btn soft" href={u} target="_blank" rel="noopener noreferrer"><ExternalLink size={17} />{t}</a>)}</div>
+          {e.keys && <p className="facts"><b>Look for:</b>{e.keys.slice(0, 5).map((k) => <span key={k} className="cap">{k}</span>)}</p>}
+        </Card>
+        <Card icon={<TriangleAlert size={20} />} title="Authenticity risk"><p>Risk: <b className={`risk-${r.level}`}>{r.level}</b></p><p className="muted">{r.text}</p></Card>
+        <Card icon={<Pencil size={20} />} title="Your piece"><p className="lab">Type of piece</p><Chips label="Type of piece" value={d.cat} options={cats} onPick={(cat) => set({ cat })} />
+          <div className="two"><Field label="Price paid (₱)" inputMode="decimal" value={d.paid} onText={(paid) => set({ paid })} placeholder="0" error={badMoney(d.paid)} /><Field label="Size" value={d.size} onText={(size) => set({ size })} maxLength={20} placeholder="L, 32, EU 42" /></div>
+          <Field label="Note" value={d.note} onText={(note) => set({ note })} maxLength={300} placeholder="Flaws, measurements" /></Card>
+        {others.length > 0 && <Card title={`Not ${brand.name}?`}><ul>{others.map((m) => <li key={m.brand.id}><button className="item" onClick={() => openBrand(m.brand, { editionId: m.edition.id, ...(facts ? { facts } : {}) })}><span className="grow"><b>{m.brand.name}</b><small>{m.edition.name}</small></span><ChevronRight size={18} /></button></li>)}</ul></Card>}
+        {raw !== undefined && <RawText raw={raw} />}
+        {brand.custom && <button className="btn quiet bad" onClick={() => void db.brands.delete(brand.id).then(() => closeSheet(() => notify(`${brand.name} removed from your brands`, { label: 'Undo', run: () => void db.brands.put(brand) })))}><Trash2 size={18} />Remove this brand</button>}
+      </div></div>
+      <div className="sticky-act"><button className="btn main big" disabled={busy} onClick={() => void buy()}><Star size={20} fill="currentColor" />Sure Buy</button><button className="btn line" onClick={() => closeSheet()}>Back</button></div>
     </div>
   );
 }
-type BrandProps = Omit<Parameters<typeof BrandSheet>[0], 'brand'>;
-export const openBrand = (brand: Brand, p: BrandProps = {}) => openSheet(brand.name, <BrandSheet brand={brand} {...p} />);
+type RefProps = Omit<Parameters<typeof Reference>[0], 'start'>;
+export const openReference = (d: Draft, p: RefProps = {}) => openSheet(`Legit & Era: ${d.brand.name}`, <Reference start={d} {...p} />, true);
+export const openBrand = (brand: Brand, { editionId, ...p }: RefProps & { editionId?: string } = {}) => openReference(draftFor(brand, editionId, p.facts), p);
 
 function BrandForm({ name: start }: { name: string }) {
   const [name, setName] = useState(start);
@@ -111,7 +143,7 @@ export function BrandRow({ brand, onOpen }: { brand: Brand; onOpen: () => void }
   const t = topEdition(brand);
   return (
     <li><button className="item" onClick={onOpen}>
-      <span className="grow"><b>{brand.name}</b><small>{t.name}</small><small className="num">{pesoRange(t.low, t.high)}</small></span><TierTag tier={t.tier} />
+      <span className="grow"><b>{brand.name}</b><small>{t.name}</small><small className="num">{resale(t)}</small></span>{brand.listed ? <span className="muted">Not rated</span> : <TierTag tier={t.tier} />}
     </button></li>
   );
 }
@@ -154,6 +186,7 @@ function EditBuy({ buy }: { buy: Buy }) {
     <form className="stack" onSubmit={(e) => { e.preventDefault(); void save(); }}>
       <button type="button" className="item boxed" onClick={() => openSheet('Move to another shop', <StorePicker reason="choose" allowPending onPick={async (s) => { await moveBuy(buy.id, s?.id ?? null); closeSheet(() => notify(s ? `Moved to ${s.name}` : 'Moved to pending pins')); }} />)}>
         <span className="grow"><b>{shop?.name ?? 'Shop pending'}</b><small>Bought at {clock(buy.at)}</small></span><span className="link">Change</span></button>
+      <PhotoButton buyId={buy.id} name={b.brandName} cat={b.category} />
       <Field label="Brand" value={b.brandName} onText={f('brandName')} maxLength={60} error={b.brandName.trim() ? undefined : 'Enter a brand name.'} />
       <Field label="Edition" value={b.edition} onText={f('edition')} maxLength={100} />
       <div><p className="lab">Type of piece</p><Chips label="Type of piece" value={b.category} options={cats} onPick={f('category')} /></div>

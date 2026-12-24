@@ -26,6 +26,7 @@ export const dayLabel = (key: string, today = dayKey()) => {
     weekday: 'short', month: 'short', day: 'numeric', ...(d.getFullYear() !== dayDate(today).getFullYear() ? { year: 'numeric' } : {}),
   });
 };
+export const duration = (ms: number) => { const m = Math.round(ms / 60_000); return m < 1 ? 'Just in' : m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}`; };
 export const clock = (t: number) => new Date(t).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' });
 /** Parses a money or measurement field. Blank or invalid gives null. */
 export const num = (s: string): number | null => {
@@ -34,3 +35,6 @@ export const num = (s: string): number | null => {
   const n = Number(v);
   return Number.isFinite(n) ? n : null;
 };
+
+/** A price range, or a plain statement that we have none. */
+export const resale = (x: { low: number; high: number }) => (x.high > 0 ? pesoRange(x.low, x.high) : 'no price yet');

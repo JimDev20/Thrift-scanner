@@ -8,7 +8,7 @@ import { install, isInstalled, isIOS, saveFile } from '../lib/platform';
 import { ocrReady, prepareOffline } from '../lib/ocr';
 import { dayKey, plural } from '../lib/format';
 import { closeAll, closeSheet, goTab, notify, openSheet } from '../ui/nav';
-import { Page, Section, Segments, Switch } from '../ui/bits';
+import { Page, Section, Switch } from '../ui/bits';
 
 export function OfflineStatus() {
   const [s, setS] = useState<'check' | 'ready' | 'busy' | 'missing'>('check');
@@ -32,7 +32,7 @@ export function Settings() {
   const canInstall = useSyncExternalStore(install.sub, install.get);
   const count = useLiveQuery(async () => ({ b: await db.buys.count(), s: await db.stores.count() }));
   if (!s) return <Page title="Settings">{null}</Page>;
-  const doExport = async () => { try { await saveFile(`ukay-scout-${dayKey()}.json`, JSON.stringify(await exportAll(), null, 1)); } catch { notify('The backup could not be saved. Please try again.'); } };
+  const doExport = async () => { try { await saveFile(`thriftscan-${dayKey()}.json`, JSON.stringify(await exportAll(), null, 1)); } catch { notify('The backup could not be saved. Please try again.'); } };
   const doImport = async (f: File) => {
     try {
       const b = parseBackup(await f.text());
@@ -44,8 +44,7 @@ export function Settings() {
     <Page title="Settings">
       <div className="grid2">
         <div>
-          <Section title="Scanning"><OfflineStatus /><Switch label="Suggest the shop" hint="Uses your location only when you tap Sure Buy. It is never sent anywhere." on={s.useLocation} onChange={(useLocation) => void saveSettings({ useLocation })} /></Section>
-          <Section title="Appearance"><Segments label="Theme" value={s.theme} options={[{ value: 'system', label: 'Automatic' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]} onPick={(theme) => void saveSettings({ theme })} /></Section>
+          <Section title="Scanning"><OfflineStatus /><Switch label="Suggest the shop" hint="Uses your location only when you tap Sure Buy. It is never sent anywhere." on={s.useLocation} onChange={(useLocation) => void saveSettings({ useLocation })} /><Switch label="Outfit alert" hint="Tells you when a buy completes an outfit." on={s.outfitAlert} onChange={(outfitAlert) => void saveSettings({ outfitAlert })} /></Section>
           {!isInstalled() && <Section title="Put it on your home screen">
             {canInstall ? <button className="btn main" onClick={() => void install.run()}><Smartphone size={18} />Install app</button>
               : <p className="muted">{isIOS ? <>In Safari, tap <Share size={16} className="inline" /> Share, then Add to Home Screen.</> : 'Open your browser menu and choose Install app or Add to Home screen.'}</p>}</Section>}
@@ -56,7 +55,7 @@ export function Settings() {
             <input ref={file} type="file" accept=".json,application/json" hidden aria-label="Backup file" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void doImport(f); }} />
             <button className="btn quiet bad" onClick={() => openSheet('Delete all data?', <ConfirmWipe />)}><Trash2 size={18} />Delete all data</button></div></Section>
       </div>
-      <p className="muted fine">Ukay Scout 1.0. Brand names belong to their owners. This app is not connected to them.</p>
+      <p className="muted fine">ThriftScan Offline 1.1. Brand names belong to their owners. This app is not connected to them.</p>
     </Page>
   );
 }

@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Ukay Scout</string>
-    <string name="title_activity_main">Ukay Scout</string>
+    <string name="app_name">ThriftScan Offline</string>
+    <string name="title_activity_main">ThriftScan Offline</string>
     <string name="package_name">app.ukayscout.scanner</string>
     <string name="custom_url_scheme">app.ukayscout.scanner</string>
 </resources>

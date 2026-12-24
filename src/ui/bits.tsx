@@ -1,17 +1,26 @@
-import { useId, type InputHTMLAttributes, type ReactNode } from 'react';
-import { Minus, Plus } from 'lucide-react';
-import { TIER_LABEL, type Tier } from '../lib/types';
+import { useId, type CSSProperties, type InputHTMLAttributes, type ReactNode } from 'react';
+import { Minus, Plus, Star, WifiOff } from 'lucide-react';
+import { TIER_GRADE, TIER_LABEL, type Tier } from '../lib/types';
 
-export const TierTag = ({ tier }: { tier: Tier }) => <span className={`tag t-${tier.toLowerCase()}`}>{TIER_LABEL[tier]}</span>;
+/** Rarity badge. The full form adds the grade, as in "Mythic • S-Tier". */
+export const TierTag = ({ tier, full }: { tier: Tier; full?: boolean }) => (
+  <span className={`tag t-${tier.toLowerCase()}`}><Star size={13} fill="currentColor" strokeWidth={0} aria-hidden="true" />{TIER_LABEL[tier]}{full && ` • ${TIER_GRADE[tier]}${tier === 'MYTHIC' ? ' Grail' : ''}`}</span>
+);
+export const LocalPill = () => <span className="local"><WifiOff size={14} aria-hidden="true" />Offline mode • Local DB</span>;
 
-export function Page({ title, sub, actions, children }: { title: string; sub?: ReactNode; actions?: ReactNode; children: ReactNode }) {
+export function Page({ title, sub, actions, tabs, children }: { title: string; sub?: ReactNode; actions?: ReactNode; tabs?: ReactNode; children: ReactNode }) {
   return (
     <>
-      <header className="bar"><div className="bar-in"><div className="min-w-0"><h1>{title}</h1>{sub && <p>{sub}</p>}</div>{actions && <div className="bar-act">{actions}</div>}</div></header>
+      <div className="strip"><LocalPill /></div>
+      <header className="bar"><div className="bar-in"><div className="grow"><h1>{title}</h1>{sub && <p>{sub}</p>}</div>{actions && <div className="bar-act">{actions}</div>}</div></header>
+      {tabs}
       <div className="page">{children}</div>
     </>
   );
 }
+export const Card = ({ title, icon, side, children, gold, id }: { title?: ReactNode; icon?: ReactNode; side?: ReactNode; children: ReactNode; gold?: boolean; id?: string }) => (
+  <section className={`card ${gold ? 'gold' : ''}`} id={id}>{title && <div className="card-h">{icon}<h2>{title}</h2>{side}</div>}{children}</section>
+);
 export const Section = ({ title, side, children }: { title: string; side?: ReactNode; children: ReactNode }) => (
   <section className="sec"><div className="sec-h"><h2>{title}</h2>{side}</div>{children}</section>
 );
@@ -51,20 +60,21 @@ export function Segments<T extends string>({ label, value, options, onPick }: { 
     </div>
   );
 }
-export function Stepper({ label, how, unit, value, min, max, step, onChange }: { label: string; how: string; unit: string; value: number; min: number; max: number; step: number; onChange: (n: number) => void }) {
+export function Stepper({ label, how, unit, alt, value, min, max, step, slide, onChange }: { label: string; how: string; unit: string; alt: string; value: number; min: number; max: number; step: number; slide?: boolean; onChange: (n: number) => void }) {
   const id = useId();
   const to = (n: number) => onChange(Math.min(max, Math.max(min, Math.round(n / step) * step)));
   return (
     <div className="stepper">
-      <div className="min-w-0"><label htmlFor={id}>{label}</label><small>{how}</small></div>
+      <label htmlFor={id}>{label}</label>
       <div className="step-ctl">
         <button type="button" aria-label={`Less ${label.toLowerCase()}`} disabled={value <= min} onClick={() => to(value - step)}><Minus size={18} /></button>
-        <input id={id} key={value} inputMode="decimal" defaultValue={value} aria-label={`${label} in ${unit}`}
+        <div className="step-val"><input id={id} key={value} inputMode="decimal" defaultValue={value} aria-label={`${label} in ${unit}`} aria-describedby={`${id}h`}
           onBlur={(e) => { const n = Number(e.target.value); if (e.target.value.trim() && Number.isFinite(n)) to(n); e.target.value = String(value); }}
-          onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
-        <span>{unit}</span>
+          onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} /><span>{unit}</span></div>
         <button type="button" aria-label={`More ${label.toLowerCase()}`} disabled={value >= max} onClick={() => to(value + step)}><Plus size={18} /></button>
       </div>
+      {slide && <input type="range" aria-label={`${label} slider`} min={min} max={max} step={step} value={value} style={{ '--p': `${((value - min) / (max - min)) * 100}%` } as CSSProperties} onChange={(e) => to(Number(e.target.value))} />}
+      <small id={`${id}h`}>{alt}. {how}</small>
     </div>
   );
 }

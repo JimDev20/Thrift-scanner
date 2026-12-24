@@ -1,15 +1,15 @@
 import { db, DEFAULT_SETTINGS, getSettings, saveSettings } from './db';
-import { CATEGORIES, SCENES, TIERS, type Body, type Brand, type Buy, type Outfit, type Store, type Visit } from './types';
+import { CATEGORIES, SCENES, TIERS, type Body, type Brand, type Buy, type Outfit, type Photo, type Store, type Visit } from './types';
 import { cleanBody } from './fit';
 
 export interface Backup {
   app: 'ukay-scout'; version: 1; exportedAt: string;
-  stores: Store[]; visits: Visit[]; buys: Buy[]; outfits: Outfit[]; brands: Brand[]; body: Body;
+  stores: Store[]; visits: Visit[]; buys: Buy[]; outfits: Outfit[]; brands: Brand[]; photos: Photo[]; body: Body;
 }
 export const exportAll = async (): Promise<Backup> => ({
   app: 'ukay-scout', version: 1, exportedAt: new Date().toISOString(),
   stores: await db.stores.toArray(), visits: await db.visits.toArray(), buys: await db.buys.toArray(),
-  outfits: await db.outfits.toArray(), brands: await db.brands.toArray(), body: (await getSettings()).body,
+  outfits: await db.outfits.toArray(), brands: await db.brands.toArray(), photos: await db.photos.toArray(), body: (await getSettings()).body,
 });
 
 type Raw = Record<string, unknown>;
@@ -23,8 +23,8 @@ const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-(0[1
 /** Rebuilds every record field by field, so a damaged or edited file cannot break the app. */
 export function parseBackup(text: string): Backup {
   let j: Raw;
-  try { j = JSON.parse(text); } catch { throw new Error('This file is not a Ukay Scout backup. Choose the .json file you exported.'); }
-  if (!j || typeof j !== 'object' || j.app !== 'ukay-scout') throw new Error('This file is not a Ukay Scout backup. Choose the .json file you exported.');
+  try { j = JSON.parse(text); } catch { throw new Error('This file is not a ThriftScan backup. Choose the .json file you exported.'); }
+  if (!j || typeof j !== 'object' || j.app !== 'ukay-scout') throw new Error('This file is not a ThriftScan backup. Choose the .json file you exported.');
   if (j.version !== 1) throw new Error('This backup was made by a newer version. Update the app, then import again.');
 
   const stores: Store[] = list(j.stores).filter((s) => str(s.id) && str(s.name)).map((s) => {
@@ -63,7 +63,11 @@ export function parseBackup(text: string): Backup {
       return { id: str(e.id) || `${str(b.id)}--${i}`, name: str(e.name) || 'Standard', tier: one(e.tier, TIERS, 'COMMON'), low, high: Math.max(low, numb(e.high)), clue: str(e.clue, 500) };
     }),
   })).map((b) => (b.editions.length ? b : { ...b, editions: [{ id: `${b.id}--standard`, name: 'Standard', tier: 'COMMON' as const, low: 0, high: 0, clue: '' }] }));
-  return { app: 'ukay-scout', version: 1, exportedAt: str(j.exportedAt), stores, visits, buys, outfits, brands, body: cleanBody(j.body, DEFAULT_SETTINGS.body) };
+  const photos: Photo[] = list(j.photos).filter((p) => str(p.id) && typeof p.data === 'string' && p.data.length < 3e6 && /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(p.data)).map((p) => ({
+    id: str(p.id), buyId: buyIds.has(str(p.buyId)) ? str(p.buyId) : '', name: str(p.name, 60), cat: one(p.cat, CATEGORIES, 'top'), at: time(p.at), data: p.data as string,
+    w: numb(p.w, 1, 4000), h: numb(p.h, 1, 4000), body: numb(p.body, 0.1, 1), bodyAt: numb(p.bodyAt, 0, 1), waist: numb(p.waist, 0.1, 1), waistAt: numb(p.waistAt, 0, 1), across: numb(p.across, 1, 200), length: numb(p.length, 0, 200),
+  }));
+  return { app: 'ukay-scout', version: 1, exportedAt: str(j.exportedAt), stores, visits, buys, outfits, brands, photos, body: cleanBody(j.body, DEFAULT_SETTINGS.body) };
 }
 
 /** Adds the backup to what is here. Records with the same id are replaced. */
@@ -74,6 +78,7 @@ export async function importBackup(b: Backup) {
     await db.buys.bulkPut(b.buys);
     await db.outfits.bulkPut(b.outfits);
     await db.brands.bulkPut(b.brands);
+    await db.photos.bulkPut(b.photos);
     await saveSettings({ body: b.body });
   });
 }

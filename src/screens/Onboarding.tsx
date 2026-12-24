@@ -1,30 +1,31 @@
 import { useEffect, useRef, useState } from 'react';
-import { MapPin, ScanLine, ShoppingBag } from 'lucide-react';
+import { ArrowLeft, ArrowRight, MapPin, ScanBarcode, ShieldCheck, ShoppingBag } from 'lucide-react';
 import { saveSettings } from '../lib/db';
 import { keepStorage } from '../lib/platform';
 import type { Settings } from '../lib/types';
-import { Avatar } from '../ui/Avatar';
-import { TierTag } from '../ui/bits';
-import { BodyEditor, KindPick } from './Fit';
+import { LocalPill, TierTag } from '../ui/bits';
+import { BodyProfile } from './Fit';
 import { OfflineStatus } from './Settings';
 
 export function Onboarding({ settings }: { settings: Settings }) {
-  const [step, setStep] = useState(0);
-  const head = useRef<HTMLHeadingElement>(null);
-  useEffect(() => { if (step) head.current?.focus(); }, [step]);
+  const [step, setStep] = useState(1);
+  const head = useRef<HTMLHeadingElement>(null), box = useRef<HTMLElement>(null);
+  useEffect(() => { box.current?.scrollTo(0, 0); if (step > 1) head.current?.focus(); }, [step]);
   const done = () => { void keepStorage(); void saveSettings({ onboarded: true }); };
   return (
-    <main className="onb">
+    <main className="onb" ref={box}>
+      <div className="strip"><LocalPill /></div>
       <div className="onb-in">
-        <p className="onb-n">Step {step + 1} of 3</p>
-        {step === 0 && <>
-          <div className="label-art" aria-hidden="true"><span>Your next find</span><b>Big E</b><span>Before 1971</span><TierTag tier="MYTHIC" /></div>
+        <div className="onb-bar">{step > 1 && <button className="icon-btn" aria-label="Back" onClick={() => setStep(1)}><ArrowLeft size={22} /></button>}<div className="grow"><p className="row between"><span>Step {step} of 2</span><b className="gold-t num">{step * 50}%</b></p><div className="prog"><i style={{ width: `${step * 50}%` }} /></div></div></div>
+        {step === 1 ? <>
+          <div className="label-art" aria-hidden="true"><i /><i /><i /><i /><div><span>Your next find</span><b>Big E</b><span>Before 1971</span></div></div>
+          <div className="center row"><TierTag tier="MYTHIC" full /></div>
           <h1 ref={head} tabIndex={-1}>Know what you are holding</h1>
-          <ul className="points"><li><ScanLine /><span>Scan a tag to see the brand, how rare it is and a resale range.</span></li><li><ShoppingBag /><span>Save your finds and see how many outfits you built today.</span></li><li><MapPin /><span>Learn which shops and which days give you the rare ones.</span></li></ul></>}
-        {step === 1 && <><h1 ref={head} tabIndex={-1}>Set your size</h1><p>A close guess is fine. You can change it any time.</p><div className="onb-body"><div className="stage"><Avatar body={settings.body} /></div><div><KindPick body={settings.body} /><BodyEditor body={settings.body} keys={['height', 'weight', 'foot']} /></div></div></>}
-        {step === 2 && <><h1 ref={head} tabIndex={-1}>Everything stays on this phone</h1><p>No account, no fees and no ads. Your finds are stored here only, so export a backup from Settings now and then.</p><OfflineStatus /><p className="muted">Your phone will ask before the camera or location is used. You can say no to location and pick shops yourself.</p></>}
-        <div className="onb-act"><button className="btn main big" onClick={() => (step < 2 ? setStep(step + 1) : done())}>{step < 2 ? 'Continue' : 'Start scanning'}</button>
-          {step > 0 ? <button className="btn quiet" onClick={() => setStep(step - 1)}>Back</button> : <button className="btn quiet" onClick={done}>Skip setup</button>}</div>
+          <ul className="points"><li><ScanBarcode /><span>Scan a tag to see the brand, how rare it is and a resale range.</span></li><li><ShoppingBag /><span>Save your finds and see how many outfits you built today.</span></li><li><MapPin /><span>Learn which shops and which days give you the rare ones.</span></li><li><ShieldCheck /><span>No account, no fees, no ads. Everything stays on this phone.</span></li></ul>
+          <OfflineStatus /></>
+          : <><h1 ref={head} tabIndex={-1}>Your sizing and avatar</h1><p className="muted">Used for the fitting room and size checks. A close guess is fine, and you can change it any time.</p><BodyProfile settings={settings} /><p className="muted">Your phone will ask before the camera or location is used. You can say no to location and pick shops yourself.</p></>}
+        <div className="onb-act"><button className="btn main big" onClick={() => (step === 1 ? setStep(2) : done())}>{step === 1 ? 'Continue' : 'Save and start scanning'}<ArrowRight size={20} /></button>
+          {step === 1 && <button className="btn quiet" onClick={done}>Skip setup</button>}</div>
       </div>
     </main>
   );
