@@ -47,7 +47,7 @@ export interface Buy {
 }
 export interface Outfit { id: string; day: string; name: string; buyIds: string[]; at: number }
 
-/** A photo of a real piece, cut out and measured, for the fitting room. buyId is empty for pieces not bought yet. */
+/** A photo of a find. buyId is empty for photos from the old fitting room, whose shape and size fields are kept so old backups still load. */
 export interface Photo {
   id: string; buyId: string; name: string; cat: Category; at: number;
   data: string; w: number; h: number; body: number; bodyAt: number; waist: number; waistAt: number;

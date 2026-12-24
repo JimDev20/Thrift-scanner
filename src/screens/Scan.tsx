@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
-import { Camera, ChevronRight, Flashlight, ImageUp, MapPin, ScanBarcode, Search, SlidersHorizontal, Sparkles, Star } from 'lucide-react';
+import { Camera, ChevronRight, Flashlight, ImageUp, MapPin, Ruler, ScanBarcode, Search, SlidersHorizontal, Sparkles, Star } from 'lucide-react';
 import { useActive, useBrands, useSettings } from '../lib/hooks';
 import { endVisit } from '../lib/db';
 import { fileToCanvas, scan, toCanvas } from '../lib/ocr';
@@ -11,6 +11,7 @@ import { askAI, openKey, Waiting } from '../ui/ai';
 import { aiKey } from '../lib/ai';
 import { addBrand, buyDraft, draftFor, editionOf, openReference, openSearch, priceError, type Draft } from '../ui/items';
 import { goTab, notify } from '../ui/nav';
+import { openFit } from './Fit';
 
 type Cam = 'idle' | 'starting' | 'live' | 'denied' | 'none';
 type Caps = MediaTrackCapabilities & { torch?: boolean; zoom?: { min: number; max: number; step?: number } };
@@ -163,7 +164,7 @@ export function Scan({ paused }: { paused: boolean }) {
           <div className="money"><span>Est. Resale: <b className="num">{resale(e)}</b></span><label>Thrift Price: ₱<input inputMode="decimal" aria-label="Price paid (₱)" placeholder="0" value={found.d.paid} aria-invalid={!!bad} onChange={(ev) => setFound({ ...found, d: { ...found.d, paid: ev.target.value } })} /></label></div>
           {bad && <small className="err">{bad}</small>}
           <p className="muted">{found.unsure && <b>Close match, check the spelling. </b>}Legit Check: {e.clue}</p>
-          <button className="link" onClick={details}>Full legit check, size and other matches<ChevronRight size={15} /></button>
+          <div className="two uneven">{found.d.cat !== 'accessory' && <button className="btn line" onClick={() => openFit(found.d.cat)}><Ruler size={16} />Will it fit?</button>}<button className="btn line" onClick={details}>Full legit check<ChevronRight size={15} /></button></div>
           <p className="shopline"><MapPin size={16} /><span className="grow clip">{active?.store?.name ?? (active ? 'Shop pending' : 'No shop set')}</span><small>{active?.store ? 'Active visit' : settings?.useLocation ? 'GPS checks on Sure Buy' : 'GPS off'}</small></p>
         </div>
         <button className="btn main big" disabled={saving || !!bad} onClick={() => void save()}><Star size={18} fill="currentColor" /><span><span className="caps">Sure Buy</span> (Save to Daily Collection)</span></button>

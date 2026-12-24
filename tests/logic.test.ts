@@ -4,7 +4,7 @@ import { buildIndex, matchTag, readFacts, searchBrands } from '../src/lib/match'
 import { rankBrands, rankEditions, tierRank } from '../src/lib/rank';
 import { parsePin, project, resolveStore } from '../src/lib/stores';
 import { bestWeekday, dayView, outfitsFor, pendingVisits, storeRows, weekdayRows, type Data } from '../src/lib/metrics';
-import { bottomFit, cleanBody, looksFor, SEASONS, seasonNow, shoeFit, shoeSizes, topFit } from '../src/lib/fit';
+import { bottomFit, cleanBody, fitOf, shoeFit, shoeSizes, topFit, WANTED, wantedRange } from '../src/lib/fit';
 import { dayKey, dayLabel, num, peso, shiftDay } from '../src/lib/format';
 import { DEFAULT_BODY } from '../src/lib/db';
 import type { Buy, Category, Store, Tier, Visit } from '../src/lib/types';
@@ -156,12 +156,18 @@ describe('fit', () => {
     expect(shoeFit(b, 27).name).toBe('Tailored');
   });
   it('converts shoes', () => expect(shoeSizes(27)).toEqual({ cm: 27, usMen: 9, usWomen: 10.5, uk: 8, eu: 43 }));
-  it('has looks for every body and season', () => { for (const k of ['boy', 'girl'] as const) for (const s of SEASONS) expect(looksFor(k, s).length).toBeGreaterThan(0); });
   it('cleans bad measurements', () => {
     expect(cleanBody({ kind: 'x', height: 9999, chest: 'no', waist: NaN }, b)).toMatchObject({ kind: 'boy', height: 215, chest: 92, waist: 80 });
     expect(cleanBody(null, b)).toEqual(b);
   });
-  it('knows the season', () => expect([0, 3, 7, 11].map((m) => seasonNow(new Date(2026, m, 5)))).toEqual(['Cool amihan', 'Hot and dry', 'Rainy', 'Cool amihan']));
+  it('the range to look for always gives the wanted fit, and just outside it does not', () => {
+    for (const body of [b, DEFAULT_BODY.girl, { ...b, chest: 131, waist: 117 }, { ...b, chest: 60, waist: 50 }]) for (const k of ['top', 'outer', 'dress', 'bottom'] as const) for (const pref of ['slim', 'regular', 'oversized'] as const) {
+      const [lo, hi] = wantedRange(body, k, pref), good = (n: number) => WANTED[pref].includes(fitOf(body, k, n).name);
+      for (let n = lo; n <= hi; n += 0.5) expect(good(n), `${k} ${pref} ${n}`).toBe(true);
+      expect(good(lo - 1)).toBe(false); expect(good(hi + 1)).toBe(false);
+    }
+    const [lo, hi] = wantedRange(b, 'shoes', 'regular'); expect(fitOf(b, 'shoes', lo).name).not.toMatch(/Too/); expect(fitOf(b, 'shoes', hi).name).toBe('Tailored');
+  });
 });
 
 describe('format', () => {

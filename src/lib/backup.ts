@@ -65,7 +65,7 @@ export function parseBackup(text: string): Backup {
   })).map((b) => (b.editions.length ? b : { ...b, editions: [{ id: `${b.id}--standard`, name: 'Standard', tier: 'COMMON' as const, low: 0, high: 0, clue: '' }] }));
   const photos: Photo[] = list(j.photos).filter((p) => str(p.id) && typeof p.data === 'string' && p.data.length < 3e6 && /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(p.data)).map((p) => ({
     id: str(p.id), buyId: buyIds.has(str(p.buyId)) ? str(p.buyId) : '', name: str(p.name, 60), cat: one(p.cat, CATEGORIES, 'top'), at: time(p.at), data: p.data as string,
-    w: numb(p.w, 1, 4000), h: numb(p.h, 1, 4000), body: numb(p.body, 0.1, 1), bodyAt: numb(p.bodyAt, 0, 1), waist: numb(p.waist, 0.1, 1), waistAt: numb(p.waistAt, 0, 1), across: numb(p.across, 1, 200), length: numb(p.length, 0, 200),
+    w: numb(p.w, 1, 4000), h: numb(p.h, 1, 4000), body: numb(p.body, 0.1, 1), bodyAt: numb(p.bodyAt, 0, 1), waist: numb(p.waist, 0.1, 1), waistAt: numb(p.waistAt, 0, 1), across: numb(p.across, 0, 200), length: numb(p.length, 0, 200),
   }));
   return { app: 'ukay-scout', version: 1, exportedAt: str(j.exportedAt), stores, visits, buys, outfits, brands, photos, body: cleanBody(j.body, DEFAULT_SETTINGS.body) };
 }

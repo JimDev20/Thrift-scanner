@@ -22,8 +22,8 @@ The website version is recommended, because it updates itself.
 2. **Scan a tag:** on **Scan**, tap **Open camera**, fit the brand name inside the box and tap **Scan Tag**. You can also
    use a photo or search by name.
 3. **Save a find:** type the price you paid and tap **Sure Buy**.
-4. **Try pieces on:** in **Fitting Room > My Pieces**, add a photo and type the piece's flat measurements. It appears on
-   the avatar at that size.
+4. **Check the size:** in **Will It Fit?**, lay the piece flat, measure it once and type the number. The app says if it is
+   too tight, a good fit or loose on you. It works offline.
 5. **Back up:** **Settings > Export backup** saves your data to a file.
 
 ## AI search (optional, online)
@@ -32,8 +32,7 @@ The AI features use Google Gemini with **your own free key**. The app has no key
 
 1. Get a key at [Google AI Studio](https://aistudio.google.com/apikey).
 2. Paste it in **Settings > AI search key**.
-3. Point at a tag or piece and tap **AI Search (online)** once. It takes one photo, so you can lower your phone. You get the likely brand, piece, years and things to check. Or tap
-   **Cut out with AI (online)** when adding a clothing photo, to remove a rack, hanger or busy floor.
+3. Point at a tag or piece and tap **AI Search (online)** once. It takes one photo, so you can lower your phone. You get the likely brand, piece, years and things to check.
 
 Answers are guesses, so check the tag before you pay. Google limits how many free searches you can make.
 
@@ -82,7 +81,7 @@ To build it on a computer with Android Studio: `npm run android`, then open the 
 - `src/lib/`: tag matching, shop matching, metrics, storage. `metrics.ts` is the only place numbers are computed.
 - `src/screens/`, `src/ui/`: the interface.
 - `src/lib/ai.ts`: optional online search with the user's own Gemini key. No key is in this repository. The key is stored only on the device and sent only to Google.
-- `src/lib/cutout.ts`: cuts a piece out of its photo and sizes it for the avatar.
+- `src/lib/fit.ts`: compares a piece's flat measurements with your body.
 - `src/lib/freephotos.ts`: free-licensed photos from Openverse and Wikimedia Commons, shown with credit and never stored.
 - `src/sw.js`: offline support. OCR files are copied from `node_modules` at build time.
 
