@@ -23,6 +23,10 @@ The camera and location need `localhost` or an `https` address.
 
 ## Get the APK
 
+Every push to `main` builds one. Open **Actions**, pick the latest **Android APK** run and download `ukay-scout-apk`.
+It needs Android 8 or newer. It is a debug build signed with a temporary key, so Android will not install a newer one
+over it: export a backup in Settings, uninstall, install the new one, then import.
+
 To build it on a computer with Android Studio: `npm run android`, then open the `android` folder.
 
 ## Where things are
