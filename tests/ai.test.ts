@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { aiKey, identify, looksLikeKey, readAnswer } from '../src/lib/ai';
+import { aiKey, identify, looksLikeKey, readAnswer, readOutline } from '../src/lib/ai';
+import { shapeOf } from '../src/lib/cutout';
 import { photoLinks, pickTitles, readCommons, readFree, searchFree } from '../src/lib/freephotos';
 const KEY = 'test-key-not-real-000000000000';
 const good = { brand: 'Carhartt', item: 'Detroit jacket', category: 'outer', confidence: 'High', clues: ['Square label'], resale_low_php: 9000, resale_high_php: 3000 };
@@ -22,6 +23,16 @@ describe('AI request', () => {
     await expect(identify('A', '')).rejects.toThrow('key');
   });
   it('checks what was pasted', () => { expect(looksLikeKey(KEY)).toBe(true); for (const s of ['', 'short', 'my key is here and it is long enough', 'https://aistudio.google.com/apikey']) expect(looksLikeKey(s)).toBe(false); });
+});
+describe('AI outline', () => {
+  const ring = (n: number, r = 300) => Array.from({ length: n }, (_, i) => [500 + r * Math.cos((i / n) * 6.283), 500 + r * Math.sin((i / n) * 6.283)]);
+  const read = (outlines: unknown, category: unknown = 'outer') => readOutline(JSON.stringify({ category, outlines }));
+  it('reads an edge as shares of the photo', () => { const o = read([ring(40)]); expect(o.cat).toBe('outer'); expect(o.parts[0]).toHaveLength(40); expect(o.parts[0]![0]![0]).toBeCloseTo(0.8); });
+  it('keeps two shoes and drops specks and bad points', () => { expect(read([ring(20, 150), ring(20, 150), ring(20, 5)]).parts).toHaveLength(2); expect(read([[...ring(20), ['x', 1], [9999, 4], null]], 'spaceship')).toMatchObject({ cat: null, parts: [{ length: 20 }] }); });
+  it('refuses an answer that is not a garment', () => { for (const x of [[], null, 'no', [ring(3)], [ring(20, 20)]]) expect(() => read(x)).toThrow('unclear'); expect(() => readOutline('sorry')).toThrow('unclear'); });
+});
+describe('cutting along an outline', () => {
+  it('measures the body, not the sleeves', () => { const w = 100, h = 100, keep = new Uint8Array(w * h); for (let y = 20; y < 80; y++) for (let x = 20; x < 80; x++) if (y < 40 || (x >= 30 && x < 70)) keep[y * w + x] = 1; const m = shapeOf(keep, w, h); expect(m).toMatchObject({ x: 20, y: 20, w: 60, h: 60, clean: true }); expect(m.body).toBeCloseTo(40 / 60, 2); expect(m.bodyAt).toBeCloseTo(0.5, 2); });
 });
 describe('free photos', () => {
   const p = (title: string, license = 'by-sa', o = {}) => ({ id: title, title, license, license_version: '4.0', creator: 'Ana', thumbnail: 'https://api.openverse.org/v1/images/x/thumb/', foreign_landing_url: 'https://www.flickr.com/x', ...o });
