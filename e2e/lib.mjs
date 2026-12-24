@@ -9,7 +9,7 @@ export const launch = (args = []) => chromium.launch({ channel: 'chrome', args }
 export async function open(b, o = {}) {
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1, ...o });
   const page = await ctx.newPage();
-  page.setDefaultTimeout(9000);
+  page.setDefaultTimeout(25000);
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });

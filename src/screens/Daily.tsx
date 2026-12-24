@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronLeft, ChevronRight, Hourglass, Pencil, Shirt, MapPin, Plus, ShoppingBag, Trash2, TriangleAlert, Zap } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Hourglass, Shirt, MapPin, Plus, ShoppingBag, Trash2, TriangleAlert, Zap } from 'lucide-react';
 import { EMPTY_DATA, useData } from '../lib/hooks';
 import { dayView, pendingVisits, type OutfitView } from '../lib/metrics';
 import { clock, dayKey, dayLabel, peso, pesoRange, plural, shiftDay, resale } from '../lib/format';
@@ -11,10 +11,8 @@ import { Empty, Field, Section, TierTag } from '../ui/bits';
 import { Thumb } from '../ui/photos';
 import { editBuy, openSearch } from '../ui/items';
 import { ShopForm } from '../ui/shops';
-import { asPiece, setDay, setTry, setView, useDay } from '../ui/day';
+import { setDay, setView, useDay } from '../ui/day';
 
-/** Sends pieces to the fitting room and opens it. */
-export const wear = (title: string, buys: Buy[]) => closeAll(() => { setTry({ title, pieces: buys.map(asPiece) }); goTab('fit'); });
 
 export function DayNav() {
   const day = useDay(), today = dayKey();
@@ -95,10 +93,10 @@ function Daily() {
       {v.count > 0 && <p className="tally wide num">{plural(v.count, 'piece')}, paid {peso(v.paid)}, est. resale {pesoRange(v.low, v.high)}</p>}
       {v.count > 0 && <div className="grid2">
         <Section title="Pieces" side={day === today ? <button className="link" onClick={() => openSearch()}><Plus size={16} />Add</button> : undefined}><ul className="stack tight">{v.buys.map((b) => (
-          <li key={b.id} className="duo"><button className="card row pc" onClick={() => editBuy(b)}><Thumb buyId={b.id} cat={b.category} small /><span className="grow"><b>{b.brandName}</b><small>{[CATEGORY_LABEL[b.category], b.size && `Size ${b.size}`, shopOf(b)].filter(Boolean).join(' • ')}</small><small className="num">Paid {peso(b.paid)}, resale {resale(b)}</small></span><TierTag tier={b.tier} /></button><button className="sq" aria-label={`Try on ${b.brandName} ${CATEGORY_LABEL[b.category].toLowerCase()}`} onClick={() => wear(b.brandName, [b])}><Shirt size={18} /></button></li>))}</ul></Section>
+          <li key={b.id}><button className="card row pc" onClick={() => editBuy(b)}><Thumb buyId={b.id} cat={b.category} small /><span className="grow"><b>{b.brandName}</b><small>{[CATEGORY_LABEL[b.category], b.size && `Size ${b.size}`, shopOf(b)].filter(Boolean).join(' • ')}</small><small className="num">Paid {peso(b.paid)}, resale {resale(b)}</small></span><TierTag tier={b.tier} /></button></li>))}</ul></Section>
         <Section title="Outfits" side={v.count > 1 ? <button className="link" onClick={() => openSheet('New outfit', <OutfitForm day={day} buys={v.buys} />)}><Plus size={16} />Build</button> : undefined}>
           {v.outfits.length ? <ul className="stack tight">{v.outfits.map((o) => (
-            <li key={o.id} className="duo"><button className="card row pc" onClick={() => wear(o.name, o.buys)}><Shirt size={20} className="gold-t" /><span className="grow"><b>{o.name}</b><small>{o.buys.map((b) => b.brandName).join(', ')}</small><small className="gold-t">Tap to try on</small></span>{!o.confirmed && <span className="muted">Suggested</span>}</button><button className="sq" aria-label={`${o.confirmed ? 'Change' : 'Name'} ${o.name}`} onClick={() => openSheet(o.confirmed ? 'Edit outfit' : 'Save this outfit', <OutfitForm day={day} buys={v.buys} view={o} />)}><Pencil size={17} /></button></li>))}</ul>
+            <li key={o.id}><button className="card row pc" onClick={() => openSheet(o.confirmed ? 'Edit outfit' : 'Save this outfit', <OutfitForm day={day} buys={v.buys} view={o} />)}><Shirt size={20} className="gold-t" /><span className="grow"><b>{o.name}</b><small>{o.buys.map((b) => b.brandName).join(', ')}</small><small className="gold-t">{o.confirmed ? 'Tap to edit' : 'Tap to save'}</small></span>{!o.confirmed && <span className="muted">Suggested</span>}</button></li>))}</ul>
             : <p className="muted">A top and a bottom from the same day make an outfit. You can also build your own set.</p>}</Section>
       </div>}
       <PendingBanner />

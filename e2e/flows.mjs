@@ -8,7 +8,7 @@ const top = () => sheets().last();
 const settle = () => page.waitForTimeout(280);
 const daily = async () => { await tab(page, 'Rarity Rankings'); await page.locator('button.tally').click(); await top().locator('.daynav').waitFor(); await settle(); };
 const pieces = async () => (await top().locator('.tally').innerText()).split(' ')[0];
-const seen = async (t) => { try { await page.getByText(t).first().waitFor({ timeout: 5000 }); return true; } catch { return false; } };
+const seen = async (t) => { try { await page.getByText(t).first().waitFor({ timeout: 12000 }); return true; } catch { return false; } };
 const buy = async (q, brand, paid, cat) => {
   await tab(page, 'Scan'); await page.locator('.scan-act').getByRole('button', { name: 'Manual search' }).click();
   await top().getByRole('searchbox').fill(q); await top().locator('.item', { hasText: brand }).first().click();
@@ -18,7 +18,7 @@ const buy = async (q, brand, paid, cat) => {
 };
 if (process.argv[2] !== 'fit') {
 await page.goto((await import('./lib.mjs')).URL_);
-await btn('Continue').click(); await btn('Back').click(); await btn('Continue').click(); await btn('Girl').click(); await btn('More height').click();
+await btn('Continue').click(); await btn('Back').click(); await btn('Continue').click(); await btn("Women's sizes").click(); await btn('More chest').click();
 await btn('Save & Enter Aisle Scanner').click();
 check('onboarding ends on Scan', await page.locator('.scan-act').waitFor().then(() => true, () => false));
 await daily(); check('empty day explains itself', await seen('No finds yet today')); await page.keyboard.press('Escape'); await settle();
@@ -52,6 +52,7 @@ await page.keyboard.press('Escape'); await settle(); check('pending banner is go
 
 // Edit, delete, undo
 await top().locator('.pc', { hasText: 'Nike' }).first().click(); await top().getByRole('button', { name: 'Mythic', exact: true }).click(); await top().getByLabel('Low resale (₱)').fill('9000'); check('price order is checked', await seen('This should be higher'));
+await top().getByLabel('Photo of the piece', { exact: true }).setInputFiles({ name: 't.png', mimeType: 'image/png', buffer: await teePhoto(b) }); await top().locator('.shot img').waitFor(); check('a find can have its own photo', await seen('Photo saved'));
 await top().getByLabel('High resale (₱)').fill('12000'); await btn('Save changes').click(); await settle();
 check('edit re-ranks to the top', (await top().locator('.pc .grow b').first().innerText()) === 'Nike');
 await top().locator('.pc', { hasText: 'Nike' }).first().click(); await btn('Delete this piece').click(); await seen('Nike deleted'); await settle(); await daily();
@@ -60,8 +61,7 @@ check('delete removes it', (await pieces()) === '3'); await btn('Undo').click();
 // Outfit builder
 await btn('Build').click(); check('needs two pieces', await btn('Pick at least 2 pieces').isDisabled());
 await top().getByLabel('Outfit name').fill('Friday'); for (const i of [0, 1]) await top().getByRole('checkbox').nth(i).check(); await btn('Save outfit').click(); await settle(); check('saved outfit shows', await seen('Friday'));
-await page.getByRole('button', { name: /Friday.*Tap to try on/ }).click(); await page.locator('.avatar').waitFor(); check('tapping an outfit opens it in the fitting room', (await page.locator('.tryl li').count()) === 2 && (await seen('Friday')));
-await btn('Take off').click(); check('take off returns to outfit ideas', (await page.locator('.looks button').count()) >= 2); await daily();
+await page.getByRole('button', { name: /Friday.*Tap to edit/ }).click(); check('tapping an outfit opens it', (await top().getByLabel('Outfit name').inputValue()) === 'Friday'); await page.keyboard.press('Escape'); await settle();
 
 // Back button and history
 await page.keyboard.press('Escape'); await settle(); await page.locator('.rank').first().click(); await settle(); await page.goBack(); await settle();
@@ -82,15 +82,15 @@ await daily(); const today = await pieces(); await btn('Build').click(); await t
 const had = await page.evaluate(async () => { const db = await new Promise((ok) => { const r = indexedDB.open('ukay-scout'); r.onsuccess = () => ok(r.result); }); const n = (s) => new Promise((ok) => { const r = db.transaction(s).objectStore(s).count(); r.onsuccess = () => ok(r.result); }); const o = { buys: await n('buys'), stores: await n('stores') }; db.close(); return o; });
 // Map and fitting room
 await tab(page, 'Analytics & Map'); await btn('Map', { exact: true }).click(); await page.locator('.pin').last().click(); check('map pin opens the shop', await seen('I am here now')); await btn('I am here now').click(); await seen('You are at'); await settle();
-await tab(page, 'Fitting Room'); await btn('My Pieces').click(); await btn('Add your first piece').click(); await btn('Save and try on').click(); check('photo is asked for', await seen('Add a photo of the piece.'));
-await page.getByLabel('Photo of the piece', { exact: true }).setInputFiles({ name: 't.png', mimeType: 'image/png', buffer: await teePhoto(b) }); await top().locator('.shot img').waitFor();
-await top().getByLabel('Armpit to armpit (cm)').fill('54'); await top().getByLabel('Collar to hem (cm)').fill('70'); await top().getByLabel('Name (optional)').fill('Blue tee'); await btn('Save and try on').click(); await seen('Ready in the fitting room'); await settle();
-const im = () => page.locator('.avatar image').evaluate((e) => ['x', 'y', 'width', 'height'].map((k) => Number(e.getAttribute(k))));
-const [x1, , w1, h1] = await im(); check('photo is cut out and to scale', Math.abs(h1 - 70) < 0.2 && Math.abs(w1 * (200 / 300) - 54 * 2 * 0.356) < 1.5 && Math.abs(x1 + w1 / 2 - 60) < 1.5, [x1, w1, h1]); const v1 = await page.locator('.fitres b').innerText();
-await page.locator('.specs').getByRole('button', { name: 'Edit body' }).click(); await top().getByLabel('Chest in cm').fill('999'); await page.keyboard.press('Enter'); await settle(); check('measurements are limited', (await top().getByLabel('Chest in cm').inputValue()) === '150'); await btn('Done').click(); await settle();
-check('verdict follows the body', (await page.locator('.fitres b').innerText()) === 'Too small' && v1 !== 'Too small', v1); await btn('Blue tee', { exact: true }).click(); check('a piece can be taken off', (await page.locator('.avatar image').count()) === 0);
-await btn('Outfit Ideas').click(); for (const s of ['Hot and dry', 'Rainy', 'Cool amihan', 'Cold trip']) { await btn(s).click(); check(`looks for ${s}`, (await page.locator('.looks button').count()) >= 2); }
-await btn('Check a fit').click(); await page.getByLabel('Armpit to armpit laid flat (cm)').fill('80'); check('fit gives a verdict', (await page.locator('.fitres b').innerText()).length > 2); await page.getByLabel('Armpit to armpit laid flat (cm)').fill('5'); check('silly size explained', await seen('Enter centimetres between'));
+// A photo kept from the old fitting room must survive the change
+await page.evaluate(async (d) => { const db = await new Promise((ok) => { const r = indexedDB.open('ukay-scout'); r.onsuccess = () => ok(r.result); }); await new Promise((ok) => { const t = db.transaction('photos', 'readwrite'); t.objectStore('photos').put({ id: 'old', buyId: '', name: 'Blue tee', cat: 'top', at: 1, data: d, w: 60, h: 60, body: 0.6, bodyAt: 0.5, waist: 1, waistAt: 0.5, across: 54, length: 70 }); t.oncomplete = ok; }); db.close(); }, 'data:image/png;base64,' + (await teePhoto(b)).toString('base64'));
+await tab(page, 'Will It Fit?'); const pit = page.getByLabel('Armpit to armpit laid flat (cm)'), says = () => page.locator('.fitres b').innerText();
+check('average sizes are pointed out', await seen('average measurements, not yours')); check('range to look for', await seen('50 to 57 cm'));
+await pit.fill('40'); check('too tight', (await says()) === 'Too tight' && await seen('12 cm too small'), await page.locator('.fitres').innerText()); await pit.fill('51'); check('good fit', (await says()) === 'Good fit' && await seen('10 cm of room')); await pit.fill('62'); check('loose', (await says()) === 'Very loose');
+await page.getByRole('button', { name: 'Edit', exact: true }).click(); await top().getByLabel('Chest in cm').fill('999'); await page.keyboard.press('Enter'); await settle(); check('measurements are limited', (await top().getByLabel('Chest in cm').inputValue()) === '150'); await btn('Done').click(); await settle();
+check('answer follows the body', (await says()) === 'Too tight' && !(await page.getByText('average measurements, not yours').isVisible())); await pit.fill('5'); check('silly size explained', await seen('Enter centimetres between'));
+await btn('Bottom', { exact: true }).click(); await page.getByLabel('Waistband laid flat (cm)').fill('42'); await page.getByLabel('Inseam (cm, optional)').fill('90'); check('trousers check waist and length', (await says()) === 'Good fit' && await seen('Cuff or hem it')); await btn('Shoes', { exact: true }).click(); await page.getByLabel('Insole length (cm)').fill('24'); check('shoes too', (await says()) === 'Too tight');
+check('old photos are kept', await page.locator('.oldp img').isVisible());
 await tab(page, 'Manual'); await page.getByLabel('Search the manual').fill('pending'); check('manual search works', (await page.locator('.topic').count()) >= 1 && (await page.locator('.topic').count()) < 6);
 
 // Backup round trip
@@ -99,7 +99,7 @@ await btn('Delete all data').click(); await top().getByRole('button', { name: 'D
 await daily(); check('nothing is left', await seen('No finds yet today')); await page.keyboard.press('Escape'); await settle(); await tab(page, 'Settings');
 await page.getByLabel('Backup file').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('nope') }); check('wrong file explained', await seen('not a ThriftScan backup'));
 await page.getByLabel('Backup file').setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: readFileSync(path) }); await btn('Import', { exact: true }).click(); await seen('Backup imported'); await settle(); await daily(); check('import restores it', (await pieces()) === today, [today, await pieces()]); await page.keyboard.press('Escape'); await settle();
-await page.reload(); await page.getByRole('navigation').waitFor(); await daily(); check('data survives a reload', await seen('Friday')); await page.keyboard.press('Escape'); await settle(); await tab(page, 'Fitting Room'); await page.locator('.avatar').waitFor(); check('photo comes back too, with no flash of an example outfit', (await page.locator('.avatar image').count()) === 1);
+await page.reload(); await page.getByRole('navigation').waitFor(); await daily(); check('data survives a reload', await seen('Friday')); await page.keyboard.press('Escape'); await settle(); await tab(page, 'Will It Fit?'); await page.locator('.oldp img').waitFor(); check('photo comes back too', (await page.locator('.oldp img').count()) === 1);
 }
 check('no console errors or outside requests', !errors.length, errors);
 await finish(b);

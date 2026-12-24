@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, ChevronRight, CircleDollarSign, Clock, ExternalLink, Pencil, Plus, Search, Shirt, ShieldCheck, Sparkles, Star, Trash2, TriangleAlert } from 'lucide-react';
+import { Check, ChevronRight, CircleDollarSign, Clock, ExternalLink, Pencil, Plus, Search, Ruler, ShieldCheck, Sparkles, Star, Trash2, TriangleAlert } from 'lucide-react';
 import { useBrands, useData } from '../lib/hooks';
 import { db, deleteBuy, moveBuy } from '../lib/db';
 import { uid } from '../lib/id';
@@ -7,8 +7,8 @@ import { num, peso, clock, resale } from '../lib/format';
 import { searchBrands, type Match, type TagFacts } from '../lib/match';
 import { baseEdition, byRarity, topEdition } from '../lib/rank';
 import { CATEGORIES, CATEGORY_LABEL, SCENES, TIERS, TIER_LABEL, type Brand, type Buy, type Category, type Edition, type Scene, type Tier } from '../lib/types';
-import { closeAll, closeSheet, goTab, notify, openSheet } from './nav';
-import { asPiece, setTry } from './day';
+import { closeAll, closeSheet, notify, openSheet } from './nav';
+import { openFit } from '../screens/Fit';
 import { Card, Chips, Field, Pick, TierTag } from './bits';
 import { TagArt } from './Art';
 import { Garment } from './Garment';
@@ -98,7 +98,7 @@ function Reference({ start, facts, others = [], raw, unsure, onChange, onSaved }
         <Card icon={<TriangleAlert size={17} />} title="Authenticity risk index"><p><b>Risk Meter:</b> <b className={`risk-${r.level}`}>{r.level} Risk</b></p><p className="muted">{r.text}</p></Card>
         <Card icon={<Pencil size={17} />} title="Your piece and notes"><p className="lab">Type of piece</p><Chips label="Type of piece" value={d.cat} options={cats} onPick={(cat) => set({ cat })} />
           <div className="two"><Field label="Price paid (₱)" inputMode="decimal" value={d.paid} onText={(paid) => set({ paid })} placeholder="0" error={badMoney(d.paid)} /><Field label="Size" value={d.size} onText={(size) => set({ size })} maxLength={20} placeholder="L, 32, EU 42" /></div>
-          <button type="button" className="btn soft" onClick={() => closeAll(() => { setTry({ title: brand.name, pieces: [{ id: '', brand: brand.name, edition: e.name, cat: d.cat, tier: e.tier, size: d.size }] }); goTab('fit'); })}><Shirt size={17} />Try on in Fitting Room</button>
+          {d.cat !== 'accessory' && <button type="button" className="btn soft" onClick={() => openFit(d.cat)}><Ruler size={17} />Will it fit?</button>}
           <Field label="Note" value={d.note} onText={(note) => set({ note })} maxLength={300} placeholder="Flaws, measurements" /></Card>
         {others.length > 0 && <Card title={`Not ${brand.name}?`}><ul>{others.map((m) => <li key={m.brand.id}><button className="item" onClick={() => openBrand(m.brand, { editionId: m.edition.id, ...(facts ? { facts } : {}) })}><span className="grow"><b>{m.brand.name}</b><small>{m.edition.name}</small></span><ChevronRight size={18} /></button></li>)}</ul></Card>}
         {raw !== undefined && <RawText raw={raw} />}
@@ -195,7 +195,6 @@ function EditBuy({ buy }: { buy: Buy }) {
       <button type="button" className="item boxed" onClick={() => openSheet('Move to another shop', <StorePicker reason="choose" allowPending onPick={async (s) => { await moveBuy(buy.id, s?.id ?? null); closeSheet(() => notify(s ? `Moved to ${s.name}` : 'Moved to pending pins')); }} />)}>
         <span className="grow"><b>{shop?.name ?? 'Shop pending'}</b><small>Bought at {clock(buy.at)}</small></span><span className="link">Change</span></button>
       <PhotoButton buyId={buy.id} name={b.brandName} cat={b.category} />
-      <button type="button" className="btn soft" onClick={() => closeAll(() => { setTry({ title: buy.brandName, pieces: [asPiece(live ?? buy)] }); goTab('fit'); })}><Shirt size={17} />Try on in Fitting Room</button>
       <Field label="Brand" value={b.brandName} onText={f('brandName')} maxLength={60} error={b.brandName.trim() ? undefined : 'Enter a brand name.'} />
       <Field label="Edition" value={b.edition} onText={f('edition')} maxLength={100} />
       <div><p className="lab">Type of piece</p><Chips label="Type of piece" value={b.category} options={cats} onPick={f('category')} /></div>

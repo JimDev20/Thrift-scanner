@@ -20,7 +20,7 @@ import { Onboarding } from './screens/Onboarding';
 
 const NAV: { id: Tab; label: string; icon: typeof Cog | typeof Hanger; more?: boolean }[] = [
   { id: 'scan', label: 'Scan', icon: ScanBarcode }, { id: 'rankings', label: 'Rarity Rankings', icon: Trophy }, { id: 'analytics', label: 'Analytics & Map', icon: MapIcon },
-  { id: 'fit', label: 'Fitting Room', icon: Hanger }, { id: 'manual', label: 'Manual', icon: BookOpen }, { id: 'settings', label: 'Settings', icon: Cog, more: true },
+  { id: 'fit', label: 'Will It Fit?', icon: Hanger }, { id: 'manual', label: 'Manual', icon: BookOpen }, { id: 'settings', label: 'Settings', icon: Cog, more: true },
 ];
 
 function App() {
