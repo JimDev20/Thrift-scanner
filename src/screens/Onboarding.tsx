@@ -25,7 +25,7 @@ export function Onboarding({ settings }: { settings: Settings }) {
           <OfflineStatus /></>
           : <><h1 ref={head} tabIndex={-1}>Step 2 of 2: Your Sizing & Avatar Profile</h1><p className="muted">Used offline for fitting room, shoe size alerts, and seasonal outfit suggestions. A close guess is fine.</p><BodyProfile settings={settings} /><p className="muted fine">Your phone will ask before the camera or location is used. You can say no to location and pick shops yourself.</p></>}
         <div className="onb-act"><button className="btn main big" onClick={() => (step === 1 ? setStep(2) : done())}>{step === 1 ? 'Continue' : 'Save & Enter Aisle Scanner'}<ArrowRight size={20} /></button>
-          {step === 1 && <button className="btn quiet" onClick={done}>Skip setup</button>}{step === 2 && <p className="muted fine mid">All measurements are saved 100% locally on this device. Zero data leaves your phone.</p>}</div>
+          {step === 1 && <button className="btn quiet" onClick={done}>Skip setup</button>}{step === 2 && <p className="muted fine mid">All measurements are saved 100% locally on this device. They never leave your phone.</p>}</div>
       </div>
     </main>
   );

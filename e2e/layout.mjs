@@ -36,7 +36,7 @@ await Promise.all((GROUPS[process.argv[2]] ?? Object.values(GROUPS).flat()).map(
   await tab(page, 'Analytics & Map'); await audit('analytics'); await page.locator('#a-days').scrollIntoViewIfNeeded(); await audit('days'); await page.getByRole('button', { name: 'Map', exact: true }).click(); await audit('map'); await page.locator('.pin').last().click({ force: true }); await audit('map-shop'); await page.getByRole('button', { name: 'Add shop' }).click(); await audit('shop-form'); await shut();
   await tab(page, 'Fitting Room'); await audit('fit-empty'); await page.getByRole('button', { name: 'My Pieces' }).click(); await page.getByRole('button', { name: 'Add your first piece' }).click(); await page.getByLabel('Photo of the piece', { exact: true }).setInputFiles({ name: 't.png', mimeType: 'image/png', buffer: tee }); await page.locator('.shot img').waitFor(); await audit('photo-form');
   await page.getByLabel('Armpit to armpit (cm)').fill('54'); await page.getByRole('button', { name: 'Save and try on' }).click(); await page.locator('.avatar image').waitFor(); await audit('fit-photo'); await page.getByRole('button', { name: 'Outfit ideas' }).click(); await audit('fit-ideas'); await page.getByRole('button', { name: 'Edit body' }).click(); await audit('body'); await shut();
-  await tab(page, 'Manual'); await audit('manual'); await tab(page, 'Settings'); await audit('settings');
+  await tab(page, 'Manual'); await audit('manual'); await tab(page, 'Settings'); await audit('settings'); await page.getByRole('button', { name: 'AI search key' }).click(); await audit('aikey'); await shut();
   check(`${name} no errors`, !errors.length, errors); await ctx.close();
 }));
 await finish(b);

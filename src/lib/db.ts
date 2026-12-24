@@ -2,6 +2,7 @@ import Dexie, { type Table } from 'dexie';
 import type { Body, Brand, Buy, Outfit, Photo, Settings, Store, Visit } from './types';
 import { dayKey } from './format';
 import { uid } from './id';
+import { aiKey } from './ai';
 
 export const DEFAULT_BODY: Record<Body['kind'], Body> = {
   boy: { kind: 'boy', height: 168, weight: 65, chest: 92, shoulder: 44, waist: 80, hips: 94, inseam: 76, foot: 26 },
@@ -174,4 +175,5 @@ export const deleteStore = (id: string) =>
 
 export const wipe = async () => {
   await db.transaction('rw', db.tables, () => Promise.all(db.tables.map((t) => t.clear())));
+  aiKey.clear();
 };

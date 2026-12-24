@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { CheckCircle2, Download, Share, Smartphone, Trash2, Upload } from 'lucide-react';
+import { CheckCircle2, Download, KeyRound, Share, Smartphone, Trash2, Upload } from 'lucide-react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useSettings } from '../lib/hooks';
 import { db, saveSettings, wipe } from '../lib/db';
@@ -9,6 +9,7 @@ import { ocrReady, prepareOffline } from '../lib/ocr';
 import { dayKey, plural } from '../lib/format';
 import { closeAll, closeSheet, goTab, notify, openSheet } from '../ui/nav';
 import { Page, Section, Switch } from '../ui/bits';
+import { openKey } from '../ui/ai';
 
 export function OfflineStatus() {
   const [s, setS] = useState<'check' | 'ready' | 'busy' | 'missing'>('check');
@@ -45,6 +46,7 @@ export function Settings() {
       <div className="grid2">
         <div>
           <Section title="Scanning"><OfflineStatus /><Switch label="Suggest the shop" hint="Uses your location only when you tap Sure Buy. It is never sent anywhere." on={s.useLocation} onChange={(useLocation) => void saveSettings({ useLocation })} /><Switch label="Outfit alert" hint="Tells you when a buy completes an outfit." on={s.outfitAlert} onChange={(outfitAlert) => void saveSettings({ outfitAlert })} /></Section>
+          <Section title="AI search (online, optional)"><p className="muted">Names the brand and piece from a photo. It uses your own free Gemini key and sends that photo to Google. Everything else works offline.</p><button className="btn soft" onClick={() => openKey()}><KeyRound size={18} />AI search key</button></Section>
           {!isInstalled() && <Section title="Put it on your home screen">
             {canInstall ? <button className="btn main" onClick={() => void install.run()}><Smartphone size={18} />Install app</button>
               : <p className="muted">{isIOS ? <>In Safari, tap <Share size={16} className="inline" /> Share, then Add to Home Screen.</> : 'Open your browser menu and choose Install app or Add to Home screen.'}</p>}</Section>}

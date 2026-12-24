@@ -48,7 +48,7 @@ export function BodyProfile({ settings }: { settings: Settings }) {
 }
 function BodySheet() {
   const s = useSettings();
-  return s ? <div className="stack"><p className="muted">Used offline for the fitting room, shoe sizes and seasonal outfit ideas. Saved as you change it.</p><BodyProfile settings={s} /><p className="muted fine mid">All measurements are saved 100% locally on this device. Zero data leaves your phone.</p><div className="sticky-act"><button className="btn main big" onClick={() => closeSheet()}>Done</button></div></div> : null;
+  return s ? <div className="stack"><p className="muted">Used offline for the fitting room, shoe sizes and seasonal outfit ideas. Saved as you change it.</p><BodyProfile settings={s} /><p className="muted fine mid">All measurements are saved 100% locally on this device. They never leave your phone.</p><div className="sticky-act"><button className="btn main big" onClick={() => closeSheet()}>Done</button></div></div> : null;
 }
 const editBody = () => openSheet('Body Profile & Avatar Setup', <BodySheet />, true);
 

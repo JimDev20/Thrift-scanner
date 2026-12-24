@@ -38,6 +38,7 @@ To build it on a computer with Android Studio: `npm run android`, then open the 
   Built by `scripts/directory.py`.
 - `src/lib/`: tag matching, shop matching, metrics, storage. `metrics.ts` is the only place numbers are computed.
 - `src/screens/`, `src/ui/`: the interface.
+- `src/lib/ai.ts`: optional online search with the user's own Gemini key. No key is in this repository. The key is stored only on the device and sent only to Google.
 - `src/sw.js`: offline support. OCR files are copied from `node_modules` at build time.
 
 Prices are hand-written estimates, not market data. Brand names belong to their owners.

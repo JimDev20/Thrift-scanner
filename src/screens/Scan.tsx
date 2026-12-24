@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
-import { Camera, ChevronRight, Flashlight, ImageUp, MapPin, ScanBarcode, Search, SlidersHorizontal, Star } from 'lucide-react';
+import { Camera, ChevronRight, Flashlight, ImageUp, MapPin, ScanBarcode, Search, SlidersHorizontal, Sparkles, Star } from 'lucide-react';
 import { useActive, useBrands, useSettings } from '../lib/hooks';
 import { endVisit } from '../lib/db';
 import { fileToCanvas, scan, toCanvas } from '../lib/ocr';
@@ -7,13 +7,14 @@ import { readFacts, type Match, type TagFacts } from '../lib/match';
 import { resale } from '../lib/format';
 import { LocalPill, TierTag } from '../ui/bits';
 import { chooseShopNow } from '../ui/shops';
-import { buyDraft, draftFor, editionOf, openReference, openSearch, priceError, type Draft } from '../ui/items';
+import { askAI } from '../ui/ai';
+import { addBrand, buyDraft, draftFor, editionOf, openReference, openSearch, priceError, type Draft } from '../ui/items';
 import { goTab, notify } from '../ui/nav';
 
 type Cam = 'idle' | 'starting' | 'live' | 'denied' | 'none';
 type Caps = MediaTrackCapabilities & { torch?: boolean; zoom?: { min: number; max: number; step?: number } };
 const MSG: Record<Exclude<Cam, 'live'>, [string, string]> = {
-  idle: ['Point at the tag', 'Neck tags, care labels and shoe tongues all work. Nothing leaves your phone.'],
+  idle: ['Point at the tag', 'Neck tags, care labels and shoe tongues all work. Scanning stays on your phone.'],
   starting: ['Starting camera', 'Allow the camera if your phone asks.'],
   denied: ['Camera is blocked', 'Allow the camera for this app in your phone settings, or use a photo.'],
   none: ['No camera here', 'Use a photo of the tag, or search by name.'],
@@ -25,7 +26,7 @@ const preview = (c: HTMLCanvasElement) => { const k = Math.min(1, 900 / Math.max
 export function Scan({ paused }: { paused: boolean }) {
   const { index } = useBrands();
   const active = useActive(), settings = useSettings();
-  const video = useRef<HTMLVideoElement>(null), box = useRef<HTMLDivElement>(null), aim = useRef<HTMLDivElement>(null), file = useRef<HTMLInputElement>(null);
+  const video = useRef<HTMLVideoElement>(null), box = useRef<HTMLDivElement>(null), aim = useRef<HTMLDivElement>(null), file = useRef<HTMLInputElement>(null), aiFile = useRef<HTMLInputElement>(null);
   const stream = useRef<MediaStream | null>(null), turn = useRef(0), alive = useRef(true);
   const [cam, setCam] = useState<Cam>('idle');
   const [caps, setCaps] = useState<Caps>({});
@@ -99,11 +100,20 @@ export function Scan({ paused }: { paused: boolean }) {
       if (!alive.current) return;
       const m = matches[0];
       if (m) { const facts = readFacts(text); setFound({ d: draftFor(m.brand, m.edition.id, facts), facts, others: matches.slice(1, 4), raw: text, unsure: m.score < 0.85 }); }
-      else openSearch(text);
+      else openSearch(text, () => void ask(() => shot));
     } catch (e) {
       if (alive.current) notify((e as Error).message === 'unreadable' ? 'That photo could not be opened. Try another one.' : 'Scanning files are not on this phone yet. Connect once, then try again.', { label: 'Search', run: () => openSearch() });
     } finally { if (alive.current) setBusy(false); }
   };
+  /** Online search with the user's own key. Used only when the user taps it. */
+  const ask = async (get: () => Promise<HTMLCanvasElement> | HTMLCanvasElement) => {
+    if (busy) return;
+    setBusy(true);
+    try { await askAI(await get(), index, { open: (b, f) => openReference({ ...draftFor(b, undefined, { size: f.size || null, madeIn: null, fabric: null }), cat: f.cat }), add: addBrand }); }
+    catch { notify('That photo could not be opened. Try another one.'); }
+    finally { if (alive.current) setBusy(false); }
+  };
+  const askNow = () => { const v = video.current; if (live && v?.videoWidth) void ask(() => toCanvas(v, 0, 0, v.videoWidth, v.videoHeight)); else aiFile.current?.click(); };
   const shoot = () => read(() => {
     const v = video.current!, b = box.current!.getBoundingClientRect(), a = aim.current!.getBoundingClientRect();
     const k = Math.max(b.width / v.videoWidth, b.height / v.videoHeight) * (hw ? 1 : zoom); // screen px per video px
@@ -151,7 +161,9 @@ export function Scan({ paused }: { paused: boolean }) {
         <p className="shopline"><MapPin size={16} /><button className="grow clip" onClick={chooseShopNow}>{active?.store?.name ?? (active ? 'Shop pending' : 'Set the shop you are in')}</button>{active?.store && <button className="link" onClick={() => void endVisit().then(() => notify('Visit ended'))}>Leave</button>}</p>
         <button className="btn main big" disabled={!live || busy} onClick={() => void shoot()}><ScanBarcode size={22} />{busy ? 'Reading' : 'Scan Tag'}</button>
         <div className="two"><button className="btn soft" disabled={busy} onClick={() => file.current?.click()}><ImageUp size={18} />Use a Photo</button><button className="btn soft" onClick={() => openSearch()}><Search size={18} />Manual Search</button></div>
+        <button className="btn tint" disabled={busy} onClick={askNow}><Sparkles size={17} />AI Search (online)</button>
       </div>}
+      <input ref={aiFile} type="file" accept="image/*" hidden aria-label="Photo for AI search" onChange={(ev) => { const f = ev.target.files?.[0]; ev.target.value = ''; if (f) void ask(() => fileToCanvas(f)); }} />
       <input ref={file} type="file" accept="image/*" hidden aria-label="Photo of a tag" onChange={(ev) => { const f = ev.target.files?.[0]; ev.target.value = ''; if (f) void read(() => fileToCanvas(f), true); }} />
     </div>
   );
