@@ -15,11 +15,20 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
-    <script type="module" crossorigin src="./assets/index-Bp3mHNW1.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-BYlduKTM.css">
+    <script type="module" crossorigin src="./assets/index-D3XIXf3C.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-M5zMojbk.css">
   </head>
   <body>
     <div id="root"></div>
     <noscript>ThriftScan needs JavaScript to run.</noscript>
+    <script>
+      // A very old Android System WebView cannot run the app. Say so instead of showing a blank screen.
+      addEventListener('error', function () {
+        setTimeout(function () {
+          var r = document.getElementById('root');
+          if (r && !r.childElementCount) { r.style.cssText = 'padding:48px 24px;color:#fff;font:18px/1.5 sans-serif'; r.textContent = 'ThriftScan could not start. Update "Android System WebView" and "Chrome" in the Play Store, then open it again.'; }
+        }, 1500);
+      });
+    </script>
   </body>
 </html>
