@@ -29,7 +29,12 @@ open_app first-open-offline 'Know what you are holding'; echo "RESULT opens with
 for _ in $(seq 5); do
   adb shell input swipe 160 450 160 150 300; sleep 1
 done
-adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb pull /sdcard/ui.xml shots/first-open-offline.xml >/dev/null
+# Slow emulators sometimes kill the screen dump, so try again.
+for i in $(seq 6); do
+  if adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 && adb pull /sdcard/ui.xml shots/first-open-offline.xml >/dev/null; then break; fi
+  [ "$i" -lt 6 ] || { echo "RESULT the screen could not be read"; exit 1; }
+  sleep 4
+done
 read -r X Y < <(python3 - <<'PY'
 import re
 n=next(x for x in re.findall(r'<node[^>]*>',open('shots/first-open-offline.xml',encoding='utf8').read()) if '"Skip setup"' in x)
