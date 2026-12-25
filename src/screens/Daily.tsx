@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronLeft, ChevronRight, Hourglass, Shirt, MapPin, Plus, ShoppingBag, Trash2, TriangleAlert, Zap } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Hourglass, Shirt, MapPin, Plus, ShoppingBag, Trash2, } from 'lucide-react';
 import { EMPTY_DATA, useData } from '../lib/hooks';
 import { dayView, pendingVisits, type OutfitView } from '../lib/metrics';
 import { clock, dayKey, dayLabel, peso, pesoRange, plural, shiftDay, resale } from '../lib/format';
@@ -41,25 +41,24 @@ function PendingQueue() {
   if (!list.length) return <Empty icon={<Hourglass size={36} />} title="Nothing is pending" text="Every find has a shop. Pieces you save without one wait here."><button className="btn soft" onClick={() => closeSheet()}>Back</button></Empty>;
   return (
     <div className="stack">
-      <div className="pend-h"><p className="muted">Items bought offline without a GPS or store match. Attach a store to sync them into your analytics.</p><span className="warn small"><Hourglass size={13} />{plural(list.length, 'Item')} Need Store Pin</span></div>
-      <p className="warn"><Zap size={16} fill="currentColor" />{plural(list.length, 'Pending Buy')} • Ready to anchor to map</p>
+      <div className="pend-h"><p className="muted">Pick the shop for each piece, so it counts in your best shops and days.</p></div>
+      <h3 className="h-lg">{plural(list.length, 'piece')} waiting</h3>
       <div className="cards2">{list.map((b) => {
         const pin = pins[b.id] ?? '';
         return (
           <article className="card pend" key={b.id}><Thumb buyId={b.id} cat={b.category} /><div className="grow stack">
-            <div><h3>{b.brandName} {b.edition} ({TIER_LABEL[b.tier]})</h3><p className="muted"><b className="gold-t">{peso(b.paid)}</b> • Est. Resale: {resale(b)}</p><p className="muted">{dayLabel(b.day)}, {clock(b.at)}</p></div>
-            <p className="warn small"><TriangleAlert size={13} />Store: Unassigned</p>
-            {data.stores.length > 0 && <select className="slim" aria-label={`Shop for ${b.brandName}`} value={pick[b.id] ?? ''} onChange={(e) => setPick({ ...pick, [b.id]: e.target.value })}><option value="">Select from {plural(data.stores.length, 'Saved Shop')}</option>{data.stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>}
+            <div><h3>{b.brandName} {b.edition} ({TIER_LABEL[b.tier]})</h3><p className="muted"><b className="gold-t">{peso(b.paid)}</b> • resale {resale(b)}</p><p className="muted">{dayLabel(b.day)}, {clock(b.at)}</p></div>
+            {data.stores.length > 0 && <select className="slim" aria-label={`Shop for ${b.brandName}`} value={pick[b.id] ?? ''} onChange={(e) => setPick({ ...pick, [b.id]: e.target.value })}><option value="">Choose a saved shop</option>{data.stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>}
             {pick[b.id] ? <button className="btn tint" onClick={() => void attach([b])}><MapPin size={15} fill="currentColor" />Pin to {data.stores.find((s) => s.id === pick[b.id])?.name}</button>
-              : <><input className="slim" aria-label={`Google Maps link for ${b.brandName}`} value={pin} onChange={(e) => setPins({ ...pins, [b.id]: e.target.value })} placeholder="Paste Google Maps link / coordinates" autoComplete="off" /><button className="btn tint" onClick={() => viaPin(b)}><MapPin size={15} fill="currentColor" />{parsePin(pin) ? 'Add Store at This Pin' : 'Attach New Store / Pin on Map'}</button></>}
+              : <><input className="slim" aria-label={`Google Maps link for ${b.brandName}`} value={pin} onChange={(e) => setPins({ ...pins, [b.id]: e.target.value })} placeholder="Paste a Google Maps link" autoComplete="off" /><button className="btn tint" onClick={() => viaPin(b)}><MapPin size={15} fill="currentColor" />{parsePin(pin) ? 'Add shop at this pin' : 'Add a new shop'}</button></>}
           </div></article>
         );
       })}</div>
-      <div className="sticky-act two"><button className="btn main" disabled={!chosen.length} onClick={() => void attach(chosen)}>Reconcile & Update All Analytics</button><button className="btn line" onClick={() => closeAll(() => { setView('map'); goTab('analytics'); })}>View Offline Map</button></div>
+      <div className="sticky-act two"><button className="btn main" disabled={!chosen.length} onClick={() => void attach(chosen)}>Save shops</button><button className="btn line" onClick={() => closeAll(() => { setView('map'); goTab('analytics'); })}>Open map</button></div>
     </div>
   );
 }
-export const openPending = () => openSheet('Pending Pins Queue', <PendingQueue />, true);
+export const openPending = () => openSheet('Finds with no shop', <PendingQueue />, true);
 export function PendingBanner() {
   const n = pendingVisits(useData() ?? EMPTY_DATA).reduce((t, p) => t + p.buys.length, 0);
   return n ? <button className="warn tap" onClick={openPending}><Hourglass size={15} /><span className="grow">{plural(n, 'find')} {n === 1 ? 'needs' : 'need'} a shop</span><ChevronRight size={16} /></button> : null;

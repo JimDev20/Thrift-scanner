@@ -19,7 +19,7 @@ The website version is recommended, because it updates itself.
 
 1. **Get ready:** while online, tap **Get scanning files** (about 7 MB) so scanning works with no signal. Then enter your
    body measurements.
-2. **Scan a tag:** on **Scan**, tap **Open camera**, fit the brand name inside the box and tap **Scan Tag**. You can also
+2. **Scan a tag:** on **Scan**, tap **Open camera**, fit the brand name inside the box and tap **Scan tag**. You can also
    use a photo or search by name.
 3. **Save a find:** type the price you paid and tap **Sure Buy**.
 4. **Check the size:** in **Will It Fit?**, lay the piece flat, measure it once and type the number. The app says if it is
@@ -32,7 +32,7 @@ The AI features use Google Gemini with **your own free key**. The app has no key
 
 1. Get a key at [Google AI Studio](https://aistudio.google.com/apikey).
 2. Paste it in **Settings > AI search key**.
-3. Point at a tag or piece and tap **AI Search (online)** once. It takes one photo, so you can lower your phone. You get the likely brand, piece, years and things to check.
+3. Point at a tag or piece and tap **AI search (online)** once. It takes one photo, so you can lower your phone. You get the likely brand, piece, years and things to check.
 
 Answers are guesses, so check the tag before you pay. Google limits how many free searches you can make.
 
@@ -77,7 +77,7 @@ app has a permanent key and a new app id, so it installs beside the old one. To 
 free storage. If it still fails, use the website version above.
 
 Every push to `main` builds a signed APK (**Actions > Android APK > `thriftscan-apk`**), then installs it on Android 10, 12, 14 and
-15 emulators beside version 1.3, opens it with no network and updates it in place. The signing key is kept in GitHub's encrypted
+15 emulators beside version 1.3 and over version 1.4, opens it with no network and updates it in place. The signing key is kept in GitHub's encrypted
 secrets and is never in this repository.
 
 To build it on a computer with Android Studio: `npm run android`, then open the `android` folder. Your own build is unsigned or
@@ -90,7 +90,8 @@ signed with your own debug key, so it cannot update the published app.
 - `src/data/directory.json`: about 2,500 more brands with country and founding year from Wikidata (CC0), with no prices.
   Built by `scripts/directory.py`.
 - `src/lib/`: tag matching, shop matching, metrics, storage. `metrics.ts` is the only place numbers are computed.
-- `src/screens/`, `src/ui/`: the interface.
+- `src/screens/`, `src/ui/`, `src/app.css`: the interface.
+- `scripts/icons.mjs`: draws the logo, app icons and opening screens from one shape.
 - `src/lib/ai.ts`: optional online search with the user's own Gemini key. No key is in this repository. The key is stored only on the device and sent only to Google.
 - `src/lib/fit.ts`: compares a piece's flat measurements with your body.
 - `src/lib/freephotos.ts`: free-licensed photos from Openverse and Wikimedia Commons, shown with credit and never stored.

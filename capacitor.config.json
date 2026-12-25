@@ -2,7 +2,7 @@
   "appId": "io.github.jimdev20.thriftscan",
   "appName": "ThriftScan Offline",
   "webDir": "dist",
-  "backgroundColor": "#0c0d0f",
+  "backgroundColor": "#121311",
   "android": {
     "allowMixedContent": false
   },

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, ChevronRight, CircleDollarSign, Clock, ExternalLink, Pencil, Plus, Search, Ruler, ShieldCheck, Sparkles, Star, Trash2, TriangleAlert } from 'lucide-react';
+import { Check, ChevronRight, CircleDollarSign, Clock, ExternalLink, Pencil, Plus, Search, Ruler, ShieldCheck, Sparkles, Trash2, TriangleAlert } from 'lucide-react';
 import { useBrands, useData } from '../lib/hooks';
 import { db, deleteBuy, moveBuy } from '../lib/db';
 import { uid } from '../lib/id';
@@ -76,26 +76,26 @@ function Reference({ start, facts, others = [], raw, unsure, onChange, onSaved }
   return (
     <div className="stack ref">
       <section className="card gold hero"><TagArt name={brand.name} foot={brand.country} /><div className="grow"><h3 className="caps">{brand.name} ({e.name})</h3>{brand.listed ? <span className="tag t-common">Not rated yet</span> : <TierTag tier={e.tier} full />}
-        <p className="muted">{[brand.scene, brand.country, brand.since && `Founded ${brand.since}`].filter(Boolean).join(' • ')}{brand.wd && <> (<a className="src" href={`https://www.wikidata.org/wiki/${brand.wd}`} target="_blank" rel="noopener noreferrer">source</a>)</>}</p><p>Estimated Resale: <b className="num">{resale(e)}</b></p></div></section>
+        <p className="muted">{[brand.scene, brand.country, brand.since && `Founded ${brand.since}`].filter(Boolean).join(' • ')}{brand.wd && <> (<a className="src" href={`https://www.wikidata.org/wiki/${brand.wd}`} target="_blank" rel="noopener noreferrer">source</a>)</>}</p><p>Resale <b className="num">{resale(e)}</b></p></div></section>
       {unsure && <p className="warn"><TriangleAlert size={18} />Close match, not exact. Check the spelling on the tag.</p>}
       <div className="grid2"><div className="stack">
-        <Card icon={<Clock size={17} />} title={`Era & tag identifier${e.years ? ` (${e.years})` : ''}`}>
-          <div className="era"><TagArt big name={brand.name} foot={brand.country} /><div><p><b>Tag and piece clues:</b></p><p className="muted">{e.clue}.</p>{e.years && <><p><b>Made:</b></p><p className="muted">{e.years}{e.src && <> (<a className="src" href={e.src} target="_blank" rel="noopener noreferrer">source</a>)</>}</p></>}<p className="muted fine">The label is a drawing. Compare with real photos below.</p></div></div>
+        <Card icon={<Clock size={17} />} title={"Tag and era"}>
+          <div className="era"><div><p><b>Tag and piece clues:</b></p><p className="muted">{e.clue}.</p>{e.years && <><p><b>Made:</b></p><p className="muted">{e.years}{e.src && <> (<a className="src" href={e.src} target="_blank" rel="noopener noreferrer">source</a>)</>}</p></>}<p className="muted fine">The label is a drawing. Compare with real photos below.</p></div></div>
           {seen && seen.length > 0 && <p className="facts">{seen.map((s) => <span key={s as string}>{s}</span>)}</p>}
           <fieldset className="eds"><legend>Which edition is it?</legend>{[...brand.editions].sort(byRarity).map((x) => (
             <label key={x.id} className="ed"><input type="radio" name="edition" checked={x.id === e.id} onChange={() => set({ editionId: x.id, cat: pieceOf(brand, x) })} /><span className="grow"><b>{x.name}</b><small>{x.clue}</small>{x.years && <small className="yrs">Made {x.years}{x.src && <> (<a className="src" href={x.src} target="_blank" rel="noopener noreferrer">source</a>)</>}</small>}</span>{!brand.listed && <TierTag tier={x.tier} />}</label>))}</fieldset>
         </Card>
-        <Card icon={<ShieldCheck size={17} />} title="Legit check critical checklist (offline)"><ul className="checks">{brand.legit && <li><span className="box"><Check size={11} strokeWidth={4} /></span><span><b>{brand.name}:</b> {brand.legit}</span></li>}{CHECKS.map(([a, b]) => <li key={a}><span className="box"><Check size={11} strokeWidth={4} /></span><span><b>{a}:</b> {b}</span></li>)}</ul></Card>
+        <Card icon={<ShieldCheck size={17} />} title="Legit check"><ul className="checks">{brand.legit && <li><span className="box"><Check size={11} strokeWidth={4} /></span><span><b>{brand.name}:</b> {brand.legit}</span></li>}{CHECKS.map(([a, b]) => <li key={a}><span className="box"><Check size={11} strokeWidth={4} /></span><span><b>{a}:</b> {b}</span></li>)}</ul></Card>
       </div><div className="stack">
-        <Card icon={<CircleDollarSign size={17} />} title="Price guidance (Philippine market)">
+        <Card icon={<CircleDollarSign size={17} />} title="Price guide">
           <div className="row priced"><span className="thumb"><Garment cat={d.cat} /></span><p className="grow"><b>{CATEGORY_LABEL[d.cat]}</b><br />{e.high > 0 ? <>Possible price: <b className="gold-t num">{resale(e)}</b></> : 'No price yet'}</p></div>
-          {e.high > 0 ? <><p><b>Thrift price benchmark:</b> <b className="gold-t num">up to {peso(e.low / 3)}</b> (a good stall price)</p><p><b>Resale range:</b> <b className="gold-t num">{resale(e)}</b> for good used condition</p>
+          {e.high > 0 ? <><p><b>Good stall price:</b> <b className="gold-t num">up to {peso(e.low / 3)}</b></p><p><b>Resale range:</b> <b className="gold-t num">{resale(e)}</b> for good used condition</p>
           <p className="muted">{p !== null && p > 0 && !badMoney(d.paid) ? `At ${peso(p)} you ${e.low >= p ? `could clear at least ${peso(e.low - p)}` : e.high > p ? 'only gain near the top of the range' : 'would likely lose money'}.` : 'Our rough estimate for good used condition. The stall price is a third of the low resale.'}</p></> : <p className="muted">We have no price for this brand yet. Check recent sales below, then add your own price when you save it.</p>}
           <p className="lab">Check today's prices online</p><div className="stack tight">{live(brand, e).map(([t, u]) => <a key={t} className="btn soft" href={u} target="_blank" rel="noopener noreferrer"><ExternalLink size={17} />{t}</a>)}</div>
-          {e.keys && <p className="facts"><b>High-demand keywords:</b>{e.keys.slice(0, 5).map((k) => <span key={k} className="cap">{k}</span>)}</p>}
+          {e.keys && <p className="facts"><b>Words that sell:</b>{e.keys.slice(0, 5).map((k) => <span key={k} className="cap">{k}</span>)}</p>}
         </Card>
         <OnlinePhotos sales={false} key={brand.id + e.id} brand={brand.name} piece={brand.listed ? '' : e.name.split(/,| or /)[0]!} />
-        <Card icon={<TriangleAlert size={17} />} title="Authenticity risk index"><p><b>Risk Meter:</b> <b className={`risk-${r.level}`}>{r.level} Risk</b></p><p className="muted">{r.text}</p></Card>
+        <Card icon={<TriangleAlert size={17} />} title="Fake risk"><p><b className={`risk-${r.level}`}>{r.level} Risk</b></p><p className="muted">{r.text}</p></Card>
         <Card icon={<Pencil size={17} />} title="Your piece and notes"><p className="lab">Type of piece</p><Chips label="Type of piece" value={d.cat} options={cats} onPick={(cat) => set({ cat })} />
           <div className="two"><Field label="Price paid (₱)" inputMode="decimal" value={d.paid} onText={(paid) => set({ paid })} placeholder="0" error={badMoney(d.paid)} /><Field label="Size" value={d.size} onText={(size) => set({ size })} maxLength={20} placeholder="L, 32, EU 42" /></div>
           {d.cat !== 'accessory' && <button type="button" className="btn soft" onClick={() => openFit(d.cat)}><Ruler size={17} />Will it fit?</button>}
@@ -104,12 +104,12 @@ function Reference({ start, facts, others = [], raw, unsure, onChange, onSaved }
         {raw !== undefined && <RawText raw={raw} />}
         {brand.custom && <button className="btn quiet bad" onClick={() => void db.brands.delete(brand.id).then(() => closeSheet(() => notify(`${brand.name} removed from your brands`, { label: 'Undo', run: () => void db.brands.put(brand) })))}><Trash2 size={18} />Remove this brand</button>}
       </div></div>
-      <div className="sticky-act"><button className="btn main big" disabled={busy} onClick={() => void buy()}><Star size={17} fill="currentColor" />Add Notes & Mark as Sure Buy</button><button className="btn line" onClick={() => closeSheet()}>{onSaved ? 'Back to Scanner' : 'Back to List'}</button></div>
+      <div className="sticky-act"><button className="btn main big" disabled={busy} onClick={() => void buy()}>Sure Buy</button><button className="btn line" onClick={() => closeSheet()}>{onSaved ? 'Back to scan' : 'Back to list'}</button></div>
     </div>
   );
 }
 type RefProps = Omit<Parameters<typeof Reference>[0], 'start'>;
-export const openReference = (d: Draft, p: RefProps = {}) => openSheet(`Legit & Era Reference: ${d.brand.name}`, <Reference start={d} {...p} />, true);
+export const openReference = (d: Draft, p: RefProps = {}) => openSheet('Check this piece', <Reference start={d} {...p} />, true);
 export const openBrand = (brand: Brand, { editionId, ...p }: RefProps & { editionId?: string } = {}) => openReference(draftFor(brand, editionId, p.facts), p);
 
 function BrandForm({ name: start }: { name: string }) {

@@ -1,17 +1,18 @@
 import { useId, type CSSProperties, type InputHTMLAttributes, type ReactNode } from 'react';
-import { Minus, Plus, Star, WifiOff } from 'lucide-react';
+import { Minus, Plus, WifiOff } from 'lucide-react';
 import { TIER_GRADE, TIER_LABEL, type Tier } from '../lib/types';
 
-/** Rarity badge. The full form adds the grade, as in "Mythic • S-Tier". */
+/** The app's mark: a swing tag with the scan line running through it. */
+export const Mark = ({ size = 22 }: { size?: number }) => <svg className="mark" width={size} height={size} viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path fillRule="evenodd" d="M12 1h8l5 5v6.500H7V6zM16 4a2.100 2.100 0 1 0 0 4.200a2.100 2.100 0 0 0 0-4.200z" /><path d="M1 15.500h30V19H1zM7 22h18v9H7z" /></svg>;
+/** Rarity label. The full form adds the grade, as in "Mythic S-Tier". */
 export const TierTag = ({ tier, full, grade }: { tier: Tier; full?: boolean; grade?: boolean }) => (
-  <span className={`tag t-${tier.toLowerCase()}`}><Star size={13} fill="currentColor" strokeWidth={0} aria-hidden="true" />{TIER_LABEL[tier]}{full ? ` • ${TIER_GRADE[tier]}${tier === 'MYTHIC' ? ' Grail' : ''}` : grade ? ` (${TIER_GRADE[tier]})` : ''}</span>
+  <span className={`tag t-${tier.toLowerCase()}`}>{TIER_LABEL[tier]}{full || grade ? <small>{TIER_GRADE[tier]}</small> : null}</span>
 );
-export const LocalPill = () => <span className="local"><WifiOff size={14} aria-hidden="true" />Offline mode • Local DB</span>;
+export const LocalPill = () => <span className="local"><WifiOff size={14} aria-hidden="true" />Works offline</span>;
 
 export function Page({ title, sub, actions, tabs, children }: { title: ReactNode; sub?: ReactNode; actions?: ReactNode; tabs?: ReactNode; children: ReactNode }) {
   return (
     <>
-      <div className="strip"><LocalPill /></div>
       <header className="bar"><div className="bar-in"><div className="grow"><h1>{title}</h1>{sub && <p>{sub}</p>}</div>{actions && <div className="bar-act">{actions}</div>}</div></header>
       {tabs}
       <div className="page">{children}</div>
@@ -65,12 +66,12 @@ export function Stepper({ label, how, unit, alt, value, min, max, step, slide, o
   const to = (n: number) => onChange(Math.min(max, Math.max(min, Math.round(n / step) * step)));
   return (
     <div className="stepper">
-      <label htmlFor={id}>{label}</label>
+      <label htmlFor={id}>{label} ({unit})</label>
       <div className="step-ctl">
         <button type="button" aria-label={`Less ${label.toLowerCase()}`} disabled={value <= min} onClick={() => to(value - step)}><Minus size={18} /></button>
         <div className="step-val"><input id={id} key={value} inputMode="decimal" defaultValue={value} aria-label={`${label} in ${unit}`} aria-describedby={`${id}h`}
           onBlur={(e) => { const n = Number(e.target.value); if (e.target.value.trim() && Number.isFinite(n)) to(n); e.target.value = String(value); }}
-          onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} /><span>{unit}</span></div>
+          onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} /></div>
         <button type="button" aria-label={`More ${label.toLowerCase()}`} disabled={value >= max} onClick={() => to(value + step)}><Plus size={18} /></button>
       </div>
       {slide && <input type="range" aria-label={`${label} slider`} min={min} max={max} step={step} value={value} style={{ '--p': `${((value - min) / (max - min)) * 100}%` } as CSSProperties} onChange={(e) => to(Number(e.target.value))} />}

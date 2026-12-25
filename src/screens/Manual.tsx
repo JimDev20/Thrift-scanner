@@ -1,17 +1,17 @@
 import { useState } from 'react';
-import { BookOpen, Search } from 'lucide-react';
-import { ART } from '../ui/Art';
+import { BookOpen, CalendarDays, Gem, Hourglass, MapPin, ScanBarcode, Search, ShoppingBag } from 'lucide-react';
 import { Card, Empty, Page, TierTag } from '../ui/bits';
 import { goTab } from '../ui/nav';
 import { Tools } from '../ui/Tools';
 
+const ART = { scan: ScanBarcode, buy: ShoppingBag, rare: Gem, map: MapPin, days: CalendarDays, wait: Hourglass };
 const TOPICS: { art: keyof typeof ART; title: string; text: string }[] = [
-  { art: 'scan', title: 'Scanning Tags Offline', text: 'Point at the neck tag, care label or shoe tongue inside the box. Use zoom and the light for dim stalls. Tap Manual Search for cursive or faded logos. Works 100% offline.' },
-  { art: 'buy', title: '"Sure Buy" & Store Matching', text: 'Tapping Sure Buy saves the piece to your Daily Collection. The app uses GPS to tag the shop. If GPS drifts indoors, pick the stall or save it as a pending pin.' },
-  { art: 'rare', title: 'Treasure-Hunt Rarity & Outfits', text: 'Mythic and rare editions stay pinned at the top. A top and a bottom bought on the same day bundle into an outfit by themselves. Shoes complete it.' },
-  { art: 'map', title: 'Offline Map & Store Highlights', text: 'Pin stores with a Google Maps link and the location is saved offline. Stores with the most rare outfits get gold and emerald glowing halos.' },
-  { art: 'days', title: 'Good-Find Day Analytics', text: 'The app works out which weekday gives you the most rare finds at each stall, from your own buys. Look for the "Proven Pattern" badge.' },
-  { art: 'wait', title: 'Pending Pin Reconciliation', text: 'Buys without a shop are saved as pending. Later, paste the Google Maps link or pick a saved shop to anchor them to accurate analytics.' },
+  { art: 'scan', title: 'Scan a tag', text: 'Point at the neck tag, care label or shoe tongue inside the box. Use zoom and the light for dim stalls. Tap Manual Search for cursive or faded logos. Works 100% offline.' },
+  { art: 'buy', title: 'Save a find', text: 'Tapping Sure Buy saves the piece to your Daily Collection. The app uses GPS to tag the shop. If GPS drifts indoors, pick the stall or save it as a pending find.' },
+  { art: 'rare', title: 'Rarity and outfits', text: 'Mythic and rare editions stay pinned at the top. A top and a bottom bought on the same day bundle into an outfit by themselves. Shoes complete it.' },
+  { art: 'map', title: 'Your shop map', text: 'Pin stores with a Google Maps link and the location is saved offline. Stores with the most rare outfits get a gold or green ring.' },
+  { art: 'days', title: 'Best days to hunt', text: 'The app works out which weekday gives you the most rare finds at each stall, from your own buys. Look for the "Proven Pattern" badge.' },
+  { art: 'wait', title: 'Finds with no shop', text: 'Buys without a shop are saved as pending. Later, paste the Google Maps link or pick a saved shop to anchor them to accurate analytics.' },
 ];
 const MORE: [string, string][] = [
   ['How rarity works', 'Brands are ordered by their rarest edition, then by the highest resale price. Most pieces you find are the common edition, so check the clue before you pay for a mythic one.'],
@@ -35,17 +35,17 @@ export function Manual() {
   const [q, setQ] = useState('');
   const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const hit = (...t: string[]) => { const s = t.join(' ').toLowerCase(); return words.every((w) => s.includes(w)); };
-  const topics = TOPICS.map((t, i) => ({ ...t, n: i + 1 })).filter((t) => hit(t.title, t.text)), more = MORE.filter((m) => hit(...m));
+  const topics = TOPICS.filter((t) => hit(t.title, t.text)), more = MORE.filter((m) => hit(...m));
   return (
-    <Page title={<><BookOpen size={19} className="gold-t" aria-hidden="true" /> Thrifter's Manual & Guide</>} sub="Learn how the offline features & analytics work" actions={<Tools />}>
-      <div className="search"><Search size={17} /><input type="search" aria-label="Search the manual" placeholder="Search guide topics (e.g. GPS drift, outfits)..." value={q} maxLength={60} onChange={(e) => setQ(e.target.value)} /></div>
+    <Page title={"Manual"} actions={<Tools />}>
+      <div className="search"><Search size={17} /><input type="search" aria-label="Search the manual" placeholder="Search the guide" value={q} maxLength={60} onChange={(e) => setQ(e.target.value)} /></div>
       {!topics.length && !more.length && <Empty icon={<BookOpen size={36} />} title="No topic matches" text="Try one word, such as shop, tag or backup." />}
-      {topics.length > 0 && <ol className="topics">{topics.map(({ art, title, text, n }) => <li key={title} className="card topic">{ART[art]}<div><h2>{n}. {title}</h2><p>{text}</p></div></li>)}</ol>}
+      {topics.length > 0 && <ol className="topics">{topics.map(({ art, title, text }) => { const I = ART[art]; return <li key={title} className="card topic"><I size={24} strokeWidth={1.8} aria-hidden="true" /><div><h2>{title}</h2><p>{text}</p></div></li>; })}</ol>}
       <div className="grid2">
-        {more.length > 0 && <Card id="full" title="Full offline guide"><div className="faq">{more.map(([a, b]) => <details key={a}><summary>{a}</summary><p>{b}</p></details>)}</div></Card>}
+        {more.length > 0 && <Card id="full" title="More answers"><div className="faq">{more.map(([a, b]) => <details key={a}><summary>{a}</summary><p>{b}</p></details>)}</div></Card>}
         {!words.length && <Card title="Rarity levels"><dl className="tiers">{([['MYTHIC', 'Grails. Stop and check every detail.'], ['RARE', 'Strong resale. Usually worth it.'], ['UNCOMMON', 'Good if the price is low.'], ['COMMON', 'Buy it to wear it.']] as const).map(([t, d]) => <div key={t}><dt><TierTag tier={t} /></dt><dd>{d}</dd></div>)}</dl></Card>}
       </div>
-      <p className="card help"><b>Need Help?</b><button className="link" onClick={() => { setQ(''); requestAnimationFrame(() => document.getElementById('full')?.scrollIntoView({ block: 'start' })); }}>Read Full Offline Doc</button><button className="link" onClick={() => goTab('settings')}>Export/Import Data</button></p>
+      <p className="card help"><button className="link" onClick={() => { setQ(''); requestAnimationFrame(() => document.getElementById('full')?.scrollIntoView({ block: 'start' })); }}>Read more answers</button><button className="link" onClick={() => goTab('settings')}>Export or import data</button></p>
     </Page>
   );
 }

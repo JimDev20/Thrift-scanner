@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
-import { Camera, ChevronRight, Flashlight, ImageUp, MapPin, Ruler, ScanBarcode, Search, SlidersHorizontal, Sparkles, Star } from 'lucide-react';
+import { Camera, ChevronRight, Flashlight, ImageUp, MapPin, Ruler, ScanBarcode, Search, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { useActive, useBrands, useSettings } from '../lib/hooks';
 import { endVisit } from '../lib/db';
 import { fileToCanvas, scan, toCanvas } from '../lib/ocr';
 import { readFacts, type Match, type TagFacts } from '../lib/match';
 import { resale } from '../lib/format';
-import { LocalPill, TierTag } from '../ui/bits';
+import { LocalPill, Mark, TierTag } from '../ui/bits';
 import { chooseShopNow } from '../ui/shops';
 import { askAI, openKey, Waiting } from '../ui/ai';
 import { aiKey } from '../lib/ai';
@@ -141,7 +141,7 @@ export function Scan({ paused }: { paused: boolean }) {
   const max = hw ? Math.min(5, caps.zoom!.max / Math.max(1, caps.zoom!.min)) : 3;
   return (
     <div className="scan">
-      <header className="scan-h"><h1>ThriftScan Offline</h1><LocalPill /></header>
+      <header className="scan-h"><h1 className="lockup"><Mark size={24} />ThriftScan</h1><LocalPill /></header>
       <div className="scan-t">
         <button className="sq" aria-label="Search by name" onClick={() => openSearch()}><Search size={19} /></button>
         <button className="sq" aria-label="Light" aria-pressed={torch} disabled={!live || !caps.torch} onClick={() => void setLight(!torch)}><Flashlight size={19} /></button>
@@ -152,28 +152,29 @@ export function Scan({ paused }: { paused: boolean }) {
         {snap && !live && (found || busy || asking) && <img className={`snap ${asking ? 'whole' : ''}`} src={snap} alt={asking ? 'The photo being searched' : ''} />}
         {asking && <Waiting />}
         <video ref={video} playsInline muted aria-hidden="true" style={{ transform: hw ? undefined : `scale(${zoom})`, opacity: live ? 1 : 0 }} />
-        <div className={`aim ${live ? '' : 'off'} ${asking ? 'gone' : ''} ${busy ? 'busy' : ''}`} ref={aim}><i /><i /><i /><i /></div>
-        {!live && !found && !asking && !(busy && snap) && <div className="cam-msg"><h2>{MSG[cam][0]}</h2><p>{MSG[cam][1]}</p>{cam !== 'starting' && cam !== 'none' && <button className="btn tint" onClick={() => void start()}><Camera size={18} />{cam === 'denied' ? 'Try again' : 'Open camera'}</button>}</div>}
+        <div className={`aim ${live || (!found && !snap) ? '' : 'off'} ${live ? '' : 'rest'} ${asking ? 'gone' : ''} ${busy ? 'busy' : ''}`} ref={aim}><i /><i /><i /><i /></div>
+        {!live && !found && !asking && !(busy && snap) && <div className="cam-msg"><h2>{MSG[cam][0]}</h2><p>{MSG[cam][1]}</p></div>}
         {live && !found && <p className="aim-tip" aria-live="polite">{busy ? 'Reading the tag' : 'Fit the brand name inside the box'}</p>}
       </div>
       {found && e ? <div className="match" role="region" aria-label="Match found">
         <div className="match-c">
           <h2 className="caps">Match found: {found.d.brand.name}{!found.d.brand.listed && <span> ({e.name})</span>}</h2>
           {found.d.brand.listed ? <span className="tag t-common">Not rated yet</span> : <TierTag tier={e.tier} full />}
-          <label className="edsel"><span>Edition:</span><select aria-label="Edition" value={found.d.editionId} onChange={(ev) => setFound({ ...found, d: { ...found.d, editionId: ev.target.value } })}>{found.d.brand.editions.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
-          <div className="money"><span>Est. Resale: <b className="num">{resale(e)}</b></span><label>Thrift Price: ₱<input inputMode="decimal" aria-label="Price paid (₱)" placeholder="0" value={found.d.paid} aria-invalid={!!bad} onChange={(ev) => setFound({ ...found, d: { ...found.d, paid: ev.target.value } })} /></label></div>
+          <label className="edsel"><span>Edition</span><select aria-label="Edition" value={found.d.editionId} onChange={(ev) => setFound({ ...found, d: { ...found.d, editionId: ev.target.value } })}>{found.d.brand.editions.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+          <div className="money"><span>Resale <b className="num">{resale(e)}</b></span><label>Price ₱<input inputMode="decimal" aria-label="Price paid (₱)" placeholder="0" value={found.d.paid} aria-invalid={!!bad} onChange={(ev) => setFound({ ...found, d: { ...found.d, paid: ev.target.value } })} /></label></div>
           {bad && <small className="err">{bad}</small>}
           <p className="muted">{found.unsure && <b>Close match, check the spelling. </b>}Legit Check: {e.clue}</p>
           <div className="two uneven">{found.d.cat !== 'accessory' && <button className="btn line" onClick={() => openFit(found.d.cat)}><Ruler size={16} />Will it fit?</button>}<button className="btn line" onClick={details}>Full legit check<ChevronRight size={15} /></button></div>
           <p className="shopline"><MapPin size={16} /><span className="grow clip">{active?.store?.name ?? (active ? 'Shop pending' : 'No shop set')}</span><small>{active?.store ? 'Active visit' : settings?.useLocation ? 'GPS checks on Sure Buy' : 'GPS off'}</small></p>
         </div>
-        <button className="btn main big" disabled={saving || !!bad} onClick={() => void save()}><Star size={18} fill="currentColor" /><span><span className="caps">Sure Buy</span> (Save to Daily Collection)</span></button>
-        <div className="two uneven"><button className="btn soft" onClick={chooseShopNow}>Change Shop / Store Picker</button><button className="btn soft" onClick={pass}>Pass / Next Scan</button></div>
+        <button className="btn main big" disabled={saving || !!bad} onClick={() => void save()}>Sure Buy</button>
+        <div className="two uneven"><button className="btn soft" onClick={chooseShopNow}>Change shop</button><button className="btn soft" onClick={pass}>Next scan</button></div>
       </div> : asking ? <div className="scan-act"><button className="btn soft" onClick={() => quit.current?.abort()}>Cancel</button></div> : <div className="scan-act">
         <p className="shopline"><MapPin size={16} /><button className="grow clip" onClick={chooseShopNow}>{active?.store?.name ?? (active ? 'Shop pending' : 'Set the shop you are in')}</button>{active?.store && <button className="link" onClick={() => void endVisit().then(() => notify('Visit ended'))}>Leave</button>}</p>
-        <button className="btn main big" disabled={!live || busy} onClick={() => void shoot()}><ScanBarcode size={22} />{busy ? 'Reading' : 'Scan Tag'}</button>
-        <div className="two"><button className="btn soft" disabled={busy} onClick={() => file.current?.click()}><ImageUp size={18} />Use a Photo</button><button className="btn soft" onClick={() => openSearch()}><Search size={18} />Manual Search</button></div>
-        <button className="btn tint" disabled={busy} onClick={askNow}><Sparkles size={17} />AI Search (online)</button>
+        {live || busy ? <button className="btn main big" disabled={busy} onClick={() => void shoot()}><ScanBarcode size={22} />{busy ? 'Reading' : 'Scan tag'}</button>
+          : <button className="btn main big" disabled={cam === 'starting' || cam === 'none'} onClick={() => void start()}><Camera size={22} />{cam === 'denied' ? 'Try again' : cam === 'none' ? 'No camera found' : 'Open camera'}</button>}
+        <div className="two"><button className="btn soft" disabled={busy} onClick={() => file.current?.click()}><ImageUp size={18} />Use a photo</button><button className="btn soft" onClick={() => openSearch()}><Search size={18} />Manual search</button></div>
+        <button className="btn tint" disabled={busy} onClick={askNow}><Sparkles size={17} />AI search (online)</button>
       </div>}
       <input ref={aiFile} type="file" accept="image/*" hidden aria-label="Photo for AI search" onChange={(ev) => { const f = ev.target.files?.[0]; ev.target.value = ''; if (f) void ask(() => fileToCanvas(f)); }} />
       <input ref={file} type="file" accept="image/*" hidden aria-label="Photo of a tag" onChange={(ev) => { const f = ev.target.files?.[0]; ev.target.value = ''; if (f) void read(() => fileToCanvas(f), true); }} />
