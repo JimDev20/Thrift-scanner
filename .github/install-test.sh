@@ -4,6 +4,18 @@ set -euo pipefail
 ID=io.github.jimdev20.thriftscan
 OLD=https://raw.githubusercontent.com/JimDev20/Thrift-scanner/2524dd6/thriftscan.apk
 mkdir -p shots
+# When a step fails, save what the phone was doing.
+report() {
+  local code=$?
+  if [ "$code" -ne 0 ]; then
+    adb exec-out screencap -p > shots/failure.png || true
+    adb logcat -d > shots/failure.log || true
+    echo "RESULT failed; app process: $(adb shell pidof "$ID" || echo none)"
+    adb shell cat /proc/meminfo | head -3 || true
+    grep -iE "lowmemorykiller|FATAL EXCEPTION|ANR in|has died" shots/failure.log | tail -15 || true
+  fi
+}
+trap report EXIT
 open_app() {
   adb logcat -c
   adb shell am start -W -n "$ID/app.ukayscout.scanner.MainActivity"
@@ -26,15 +38,18 @@ adb shell svc wifi disable; adb shell svc data disable; sleep 3
 if adb shell ping -c1 -W2 8.8.8.8 >/dev/null 2>&1; then echo "RESULT still online"; exit 1; fi
 open_app first-open-offline 'Know what you are holding'; echo "RESULT opens with no network"
 # Finish the welcome, so the update can prove that saved data is kept.
-for _ in $(seq 5); do
-  adb shell input swipe 160 450 160 150 300; sleep 1
-done
-# Slow emulators sometimes kill the screen dump, so try again.
-for i in $(seq 6); do
-  if adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 && adb pull /sdcard/ui.xml shots/first-open-offline.xml >/dev/null; then break; fi
-  [ "$i" -lt 6 ] || { echo "RESULT the screen could not be read"; exit 1; }
-  sleep 4
-done
+dump() {
+  for _ in $(seq 6); do
+    if adb shell uiautomator dump /sdcard/ui.xml 2>&1 | tee -a shots/dump.txt | grep -q dumped; then adb pull /sdcard/ui.xml shots/first-open-offline.xml >/dev/null; return 0; fi
+    sleep 4
+  done
+  echo "RESULT the screen could not be read"; return 1
+}
+# On a short screen the button can start below the edge.
+if ! grep -oE '"Skip setup"[^>]*' shots/first-open-offline.xml | grep -qE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,([0-5][0-9]{2}|6[0-2][0-9])\]"'; then
+  for _ in $(seq 5); do adb shell input swipe 160 450 160 150 300; sleep 1; done
+  dump
+fi
 read -r X Y < <(python3 - <<'PY'
 import re
 n=next(x for x in re.findall(r'<node[^>]*>',open('shots/first-open-offline.xml',encoding='utf8').read()) if '"Skip setup"' in x)
