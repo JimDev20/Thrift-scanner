@@ -26,6 +26,18 @@
   input, select { font-size: 1rem; }
 }
 
+/* WebViews older than Chrome 99 ignore everything inside @layer. Repeat the basics for them only: every engine with dvh has layers. */
+@supports not (height: 1dvh) {
+  *, ::before, ::after { box-sizing: border-box; margin: 0; padding: 0; border: 0 solid; min-width: 0; -webkit-tap-highlight-color: transparent; }
+  html, body, #root { height: 100%; }
+  body { background: var(--bg); color: var(--ink); font-size: 1rem; line-height: 1.45; overflow: hidden; }
+  ol, ul { list-style: none; } a { color: inherit; } img, svg, video, canvas { display: block; vertical-align: middle; } img, video { max-width: 100%; height: auto; }
+  button, input, select, textarea { font: inherit; color: inherit; background-color: transparent; border-radius: 0; }
+  button { cursor: pointer; text-align: start; } button:disabled { cursor: default; opacity: .5; }
+  h1, h2, h3 { font-size: inherit; font-weight: 700; line-height: 1.2; } b { font-weight: 640; } small { font-size: .85rem; color: var(--dim); }
+  [hidden] { display: none !important; }
+}
+
 .boot { height: 100%; background: var(--bg); }
 .grow { flex: 1; } .clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .num { font-variant-numeric: tabular-nums; } .caps { text-transform: uppercase; }
 .muted { color: var(--dim); font-size: .94rem; } .fine { font-size: .84rem; max-width: 64ch; } .gold-t { color: var(--gold-l); } .h-lg { font-size: 1.3rem; }
@@ -271,5 +283,3 @@ html { font-size: 87.5%; }
 .specs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } .specs dt { color: var(--dim); font-size: .85rem; } .specs dd { margin: 0; font-weight: 660; font-size: 1.1rem; }
 .steps { list-style: decimal; padding-left: 20px; display: grid; gap: 7px; margin-bottom: 10px; }
 .oldp { display: grid; gap: 8px; } .oldp li { display: flex; align-items: center; gap: 10px; } .oldp img { width: 56px; height: 56px; object-fit: contain; background: var(--up); border-radius: 8px; flex: none; } .oldp span { flex: 1; min-width: 0; }
-/* WebViews older than Chrome 99 skip Tailwind's layers, so repeat the one reset the layout depends on. */
-*, ::before, ::after { box-sizing: border-box; }
