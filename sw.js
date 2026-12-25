@@ -1,7 +1,7 @@
 // vite.config.ts fills in the file list and version when it builds.
-const SHELL = 'ukay-shell-b21f1bf858';
+const SHELL = 'ukay-shell-f1b47b1a7c';
 const OCR = 'ukay-ocr-v7';
-const FILES = ["./","assets/index-Bp3mHNW1.js","assets/esm-DBeRgXR6.js","assets/esm-IrvQ5NbU.js","assets/src-Dxoa638m.js","assets/web-D0PBXdNu.js","assets/web-DNeV1QaK.js","assets/web-dJ8jm-b0.js","assets/index-BYlduKTM.css","assets/roboto-cyrillic-ext-wght-normal-BCp_3N7R.woff2","assets/roboto-cyrillic-wght-normal-fOt7epNf.woff2","assets/roboto-greek-ext-wght-normal-Bgw4czJT.woff2","assets/roboto-greek-wght-normal-DlT9XTxE.woff2","assets/roboto-latin-ext-wght-normal-DYIxWhlt.woff2","assets/roboto-latin-wght-normal-ccAYIvAh.woff2","assets/roboto-math-wght-normal-4a3xuzGk.woff2","assets/roboto-symbols-wght-normal-B7iHSfaG.woff2","assets/roboto-vietnamese-wght-normal-_f1XEJpo.woff2","apple-touch-icon.png","icon-192.png","icon-512.png","icon-maskable-512.png","icon.svg","manifest.webmanifest"];
+const FILES = ["./","assets/index-D3XIXf3C.js","assets/esm-DNRW-pkB.js","assets/esm-XNpuv1N0.js","assets/src-DFjl_U1A.js","assets/web-BkrigxYH.js","assets/web-BlJJmmcG.js","assets/web-BnxdXq2G.js","assets/index-M5zMojbk.css","assets/roboto-cyrillic-ext-wght-normal-BCp_3N7R.woff2","assets/roboto-cyrillic-wght-normal-fOt7epNf.woff2","assets/roboto-greek-ext-wght-normal-Bgw4czJT.woff2","assets/roboto-greek-wght-normal-DlT9XTxE.woff2","assets/roboto-latin-ext-wght-normal-DYIxWhlt.woff2","assets/roboto-latin-wght-normal-ccAYIvAh.woff2","assets/roboto-math-wght-normal-4a3xuzGk.woff2","assets/roboto-symbols-wght-normal-B7iHSfaG.woff2","assets/roboto-vietnamese-wght-normal-_f1XEJpo.woff2","apple-touch-icon.png","icon-192.png","icon-512.png","icon-maskable-512.png","icon.svg","manifest.webmanifest"];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(SHELL).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))));
