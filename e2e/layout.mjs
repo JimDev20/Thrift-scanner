@@ -26,7 +26,7 @@ await Promise.all((GROUPS[process.argv[2]] ?? Object.values(GROUPS).flat()).map(
     });
     check(`${name} ${where}`, !bad.length, bad);
   };
-  await audit('onboard1'); await page.getByText('Continue').click(); await audit('onboard2'); await page.getByText('Save & Enter Aisle Scanner').click(); await page.getByRole('navigation').waitFor();
+  await audit('onboard1'); await page.getByText('Continue').click(); await audit('onboard2'); await page.getByText('Save & start scanning').click(); await page.getByRole('navigation').waitFor();
   await seed(page); await page.reload(); await page.getByRole('navigation').waitFor();
   const shut = async () => { await page.keyboard.press('Escape'); await page.waitForTimeout(260); };
   await audit('scan'); await page.getByRole('button', { name: 'Change', exact: true }).or(page.locator('.scan-act .shopline button').first()).first().click(); await audit('picker'); await shut();

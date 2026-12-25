@@ -2,7 +2,7 @@ import { Component, StrictMode, useEffect, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BookOpen, Map as MapIcon, ScanBarcode, Settings as Cog, Trophy } from 'lucide-react';
 import { App as Native } from '@capacitor/app';
-import '@fontsource-variable/roboto/wght.css';
+import '@fontsource-variable/roboto/wdth.css';
 import './app.css';
 import { useSettings } from './lib/hooks';
 import { exportAll } from './lib/backup';
@@ -18,9 +18,9 @@ import { Manual } from './screens/Manual';
 import { Settings } from './screens/Settings';
 import { Onboarding } from './screens/Onboarding';
 
-const NAV: { id: Tab; label: string; icon: typeof Cog | typeof Hanger; more?: boolean }[] = [
-  { id: 'scan', label: 'Scan', icon: ScanBarcode }, { id: 'rankings', label: 'Rarity Rankings', icon: Trophy }, { id: 'analytics', label: 'Analytics & Map', icon: MapIcon },
-  { id: 'fit', label: 'Will It Fit?', icon: Hanger }, { id: 'manual', label: 'Manual', icon: BookOpen }, { id: 'settings', label: 'Settings', icon: Cog, more: true },
+const NAV: { id: Tab; label: string; short?: string; icon: typeof Cog | typeof Hanger; more?: boolean }[] = [
+  { id: 'scan', label: 'Scan', icon: ScanBarcode }, { id: 'rankings', label: 'Rarity Rankings', short: 'Rankings', icon: Trophy }, { id: 'analytics', label: 'Analytics & Map', short: 'Map', icon: MapIcon },
+  { id: 'fit', label: 'Will It Fit?', short: 'Fit', icon: Hanger }, { id: 'manual', label: 'Manual', icon: BookOpen }, { id: 'settings', label: 'Settings', icon: Cog, more: true },
 ];
 
 function App() {
@@ -40,7 +40,7 @@ function App() {
   return (
     <>
       {settings.onboarded ? <div className="app">
-        <nav className="tabs" aria-label="Main" inert={modal}>{NAV.map(({ id, label, icon: I, more }) => <button key={id} className={more ? 'more' : ''} aria-current={tab === id ? 'page' : undefined} onClick={() => goTab(id)}><I size={21} strokeWidth={tab === id ? 2.4 : 1.9} /><span>{label}</span></button>)}</nav>
+        <nav className="tabs" aria-label="Main" inert={modal}>{NAV.map(({ id, label, short, icon: I, more }) => <button key={id} className={more ? 'more' : ''} aria-label={label} aria-current={tab === id ? 'page' : undefined} onClick={() => goTab(id)}><I size={23} strokeWidth={1.9} /><span>{short ?? label}</span></button>)}</nav>
         <main id="main" key={tab} inert={covered} className={tab === 'scan' ? 'm-scan' : ''}>
           {tab === 'scan' ? <Scan paused={covered} /> : tab === 'rankings' ? <Rankings /> : tab === 'analytics' ? <Analytics /> : tab === 'fit' ? <Fit /> : tab === 'manual' ? <Manual /> : <Settings />}
         </main>

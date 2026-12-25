@@ -3,6 +3,7 @@
 set -euo pipefail
 ID=io.github.jimdev20.thriftscan
 OLD=https://raw.githubusercontent.com/JimDev20/Thrift-scanner/2524dd6/thriftscan.apk
+PREV=https://raw.githubusercontent.com/JimDev20/Thrift-scanner/0091101/thriftscan.apk
 mkdir -p shots
 # When a step fails, save what the phone was doing.
 report() {
@@ -32,7 +33,9 @@ open_app() {
 }
 curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 "$OLD" -o old.apk
 adb install old.apk; echo "RESULT old 1.3 installed"
-adb install thriftscan.apk; echo "RESULT new app installs beside the old one"
+curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 "$PREV" -o prev.apk
+adb install prev.apk; echo "RESULT 1.4 installs beside 1.3"
+adb install -r thriftscan.apk; echo "RESULT this version installs over 1.4"
 adb shell cmd connectivity airplane-mode enable || true
 adb shell svc wifi disable; adb shell svc data disable; sleep 3
 if adb shell ping -c1 -W2 8.8.8.8 >/dev/null 2>&1; then echo "RESULT still online"; exit 1; fi

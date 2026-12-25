@@ -19,7 +19,7 @@ const buy = async (q, brand, paid, cat) => {
 if (process.argv[2] !== 'fit') {
 await page.goto((await import('./lib.mjs')).URL_);
 await btn('Continue').click(); await btn('Back').click(); await btn('Continue').click(); await btn("Women's sizes").click(); await btn('More chest').click();
-await btn('Save & Enter Aisle Scanner').click();
+await btn('Save & start scanning').click();
 check('onboarding ends on Scan', await page.locator('.scan-act').waitFor().then(() => true, () => false));
 await daily(); check('empty day explains itself', await seen('No finds yet today')); await page.keyboard.press('Escape'); await settle();
 
