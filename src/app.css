@@ -271,3 +271,5 @@ html { font-size: 87.5%; }
 .specs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } .specs dt { color: var(--dim); font-size: .85rem; } .specs dd { margin: 0; font-weight: 660; font-size: 1.1rem; }
 .steps { list-style: decimal; padding-left: 20px; display: grid; gap: 7px; margin-bottom: 10px; }
 .oldp { display: grid; gap: 8px; } .oldp li { display: flex; align-items: center; gap: 10px; } .oldp img { width: 56px; height: 56px; object-fit: contain; background: var(--up); border-radius: 8px; flex: none; } .oldp span { flex: 1; min-width: 0; }
+/* WebViews older than Chrome 99 skip Tailwind's layers, so repeat the one reset the layout depends on. */
+*, ::before, ::after { box-sizing: border-box; }

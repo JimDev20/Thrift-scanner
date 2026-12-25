@@ -29,6 +29,6 @@ function offline(): Plugin {
 export default defineConfig({
   base: './',
   plugins: [react(), tailwind(), offline()],
-  build: { target: 'es2020', chunkSizeWarningLimit: 900 },
+  build: { target: ['es2019', 'chrome74', 'safari14'], chunkSizeWarningLimit: 900 },
   test: { include: ['tests/**/*.test.ts'] },
 } as never);
