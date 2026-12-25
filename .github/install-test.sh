@@ -26,6 +26,10 @@ adb shell svc wifi disable; adb shell svc data disable; sleep 3
 if adb shell ping -c1 -W2 8.8.8.8 >/dev/null 2>&1; then echo "RESULT still online"; exit 1; fi
 open_app first-open-offline 'Know what you are holding'; echo "RESULT opens with no network"
 # Finish the welcome, so the update can prove that saved data is kept.
+for _ in $(seq 5); do
+  adb shell input swipe 160 450 160 150 300; sleep 1
+done
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb pull /sdcard/ui.xml shots/first-open-offline.xml >/dev/null
 read -r X Y < <(python3 - <<'PY'
 import re
 n=next(x for x in re.findall(r'<node[^>]*>',open('shots/first-open-offline.xml',encoding='utf8').read()) if '"Skip setup"' in x)
