@@ -1,7 +1,7 @@
 # ThriftScan Offline
 
 An offline scanner for thrift (*ukay-ukay*) tags. It reads a tag with the phone camera, shows the brand, its possible
-editions and a rough PHP resale range, then tracks finds, outfits and shops. No account, no server, no cost.
+editions and a rough PHP resale range, then tracks finds and shops. No account, no server, no cost.
 
 It is a web app that installs on iPhone and Android, and an Android app built with Capacitor.
 
@@ -65,12 +65,23 @@ The camera and location need `localhost` or an `https` address.
 
 ## Get the APK
 
-Download [thriftscan.apk](https://jimdev20.github.io/Thrift-scanner/thriftscan.apk). Every push to `main` also builds one: open
-**Actions**, pick the latest **Android APK** run and download `ukay-scout-apk`.
-It needs Android 8 or newer. It is a debug build signed with a temporary key, so Android will not install a newer one
-over it: export a backup in Settings, uninstall, install the new one, then import.
+1. Download [thriftscan.apk](https://jimdev20.github.io/Thrift-scanner/thriftscan.apk). It needs Android 8 or newer.
+2. Open it. If the phone asks, allow your browser to install unknown apps, then tap **Install**.
+3. Later versions install straight over this one and keep your data.
 
-To build it on a computer with Android Studio: `npm run android`, then open the `android` folder.
+**Coming from version 1.3 or older?** Those used temporary keys, so an update failed with "App not installed". From 1.4 the
+app has a permanent key and a new app id, so it installs beside the old one. To move your finds: in the old app use
+**Settings > Export backup**, in the new one **Settings > Import backup**, check your finds, then uninstall the old app.
+
+**Still "App not installed" (Oppo, Realme and others)?** Download the file again in case it was cut off, and check that there is
+free storage. If it still fails, use the website version above.
+
+Every push to `main` builds a signed APK (**Actions > Android APK > `thriftscan-apk`**), then installs it on Android 10, 12, 14 and
+15 emulators beside version 1.3, opens it with no network and updates it in place. The signing key is kept in GitHub's encrypted
+secrets and is never in this repository.
+
+To build it on a computer with Android Studio: `npm run android`, then open the `android` folder. Your own build is unsigned or
+signed with your own debug key, so it cannot update the published app.
 
 ## Where things are
 

@@ -2,6 +2,6 @@
 <resources>
     <string name="app_name">ThriftScan Offline</string>
     <string name="title_activity_main">ThriftScan Offline</string>
-    <string name="package_name">app.ukayscout.scanner</string>
-    <string name="custom_url_scheme">app.ukayscout.scanner</string>
+    <string name="package_name">io.github.jimdev20.thriftscan</string>
+    <string name="custom_url_scheme">io.github.jimdev20.thriftscan</string>
 </resources>
