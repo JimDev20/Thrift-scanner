@@ -18,7 +18,7 @@ open_app() {
   ! grep -E "FATAL EXCEPTION" "shots/$1.log"
   grep -qiE "$2" "shots/$1.xml" || { echo "RESULT $1: the app screen did not appear"; exit 1; }
 }
-curl -fsSL "$OLD" -o old.apk
+curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 "$OLD" -o old.apk
 adb install old.apk; echo "RESULT old 1.3 installed"
 adb install thriftscan.apk; echo "RESULT new app installs beside the old one"
 adb shell cmd connectivity airplane-mode enable || true
